@@ -160,6 +160,33 @@ class AuthService {
     return Map<String, dynamic>.from(response.data);
   }
 
+
+  // FORGOT PASSWORD - SEND OTP
+  Future<Map<String, dynamic>> sendPasswordResetOtp({
+    required String email,
+  }) async {
+    final response = await _apiService.dio.post(
+      '/auth/forgot-password',
+      data: {'email': email},
+    );
+
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  // RESET PASSWORD
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final response = await _apiService.dio.post(
+      '/auth/reset-password',
+      data: {'email': email, 'otp': otp, 'new_password': newPassword},
+    );
+
+    return Map<String, dynamic>.from(response.data);
+  }
+
   // LOGOUT
   Future<Map<String, dynamic>> logout() async {
     Map<String, dynamic> result = {};

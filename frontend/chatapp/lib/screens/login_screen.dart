@@ -8,6 +8,7 @@ import 'package:chatapp/screens/home_screen.dart';
 import 'package:chatapp/main.dart';
 import '../utils/responsive.dart';
 import '../services/auth_service.dart';
+import 'forgot_pass_screen.dart';
 
 class GetstartedScreen extends StatefulWidget {
   const GetstartedScreen({super.key});
@@ -501,7 +502,30 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                           },
                         ),
                       ),
-                      SizedBox(height: r.h(16)),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const ForgotPasswordScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'Forgot Password?',
+                            style: TextStyle(
+                              color: Colors.blue,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      SizedBox(height: r.h(8)),
                       SizedBox(
                         width: buttonWidth,
                         height: buttonHeight,
