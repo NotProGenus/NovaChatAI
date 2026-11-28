@@ -11,6 +11,10 @@ __pycache__/
 # ChromaDB
 chroma_db/
 
+# Database Backups
+*.sql
+dumps/
+
 # IDE
 .vscode/
 .idea/
