@@ -1,13 +1,12 @@
-
 from sqlalchemy import text
 from database import engine
 
 try:
     with engine.connect() as conn:
-        version = conn.execute(text("SELECT VERSION()")).scalar()
+        version = conn.execute(text("SELECT version()")).scalar()
 
         print("Database Connected Successfully!")
-        print("MySQL Version:", version)
+        print("PostgreSQL Version:", version)
 
 except Exception as e:
 

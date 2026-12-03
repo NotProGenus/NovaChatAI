@@ -260,7 +260,7 @@ final storage = const FlutterSecureStorage();
   String userName,
 ) async {
   final accessToken = response['access_token_jwt'];
-  final refreshToken = response['refresh_token'];
+  final refreshToken = response['refresh_token_jwt'];
 
   if (accessToken == null || accessToken.toString().isEmpty) {
     throw Exception('Backend access token missing');

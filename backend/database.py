@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker, DeclarativeBase
 load_dotenv()
 
 db_url = URL.create(
-    drivername = "mysql+pymysql",
+    drivername = "postgresql+psycopg2",
     host       = os.getenv("DB_HOST"),
     port       = int(os.getenv("DB_PORT")),
     username   = os.getenv("DB_USER"),
@@ -14,7 +14,10 @@ db_url = URL.create(
     database   = os.getenv("DB_NAME")
 )
 
-engine = create_engine(db_url)
+engine = create_engine(
+db_url,
+pool_pre_ping=True
+)
 
 SessionLocal = sessionmaker(
     autocommit=False,

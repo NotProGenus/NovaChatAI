@@ -8,6 +8,11 @@ from routers.chat import router as chat_router
 from routers.normal_auth import router as normal_router
 from routers.ragrouter import router as rag_router
 from routers.pass_reset import router as password_reset_router
+from models.user import User
+from models.chat_session import ChatSession
+from models.messages import Message
+from models.pass_reset import PasswordResetOTP
+
 
 app = FastAPI(
     title="NovaChat API",
