@@ -11,7 +11,8 @@ db_url = URL.create(
     port       = int(os.getenv("DB_PORT")),
     username   = os.getenv("DB_USER"),
     password   = os.getenv("DB_PASSWORD"),
-    database   = os.getenv("DB_NAME")
+    database   = os.getenv("DB_NAME"),
+    query={"sslmode": "require"}
 )
 
 engine = create_engine(
