@@ -22,3 +22,8 @@ dumps/
 # System Files
 .DS_Store
 Thumbs.db
+
+#keystore files
+*.jks
+*.keystore
+android/key.properties
