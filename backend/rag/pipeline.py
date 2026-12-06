@@ -1,6 +1,5 @@
 
 import os
-import time
 from hashlib import sha256
 from pathlib import Path, PureWindowsPath
 from dotenv import load_dotenv
@@ -54,45 +53,15 @@ class RAGPipeline:
         k: int = 4
     ) -> dict:
 
-        total_start = time.perf_counter()
-
         # Step 1: Retrieve relevant passages
-        retrieval_start = time.perf_counter()
-
         passages = self.retriever.search(
             question.strip(),
             k,
             document_id
         )
 
-        retrieval_time = time.perf_counter() - retrieval_start
-
-        print(
-            f"RAG RETRIEVAL TIME: {retrieval_time:.2f} seconds",
-            flush=True
-        )
-
-        print(
-            f"RAG PASSAGES RETRIEVED: {len(passages)}",
-            flush=True
-        )
-
         # Step 2: Generate answer using Gemini
-        generation_start = time.perf_counter()
-
         result = generate_answer(question, passages)
-
-        generation_time = time.perf_counter() - generation_start
-
-        print(
-            f"RAG GENERATION TIME: {generation_time:.2f} seconds",
-            flush=True
-        )
-
-        print(
-            f"RAG ASK TOTAL TIME: {time.perf_counter() - total_start:.2f} seconds",
-            flush=True
-        )
 
         return result
 

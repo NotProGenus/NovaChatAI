@@ -1,7 +1,4 @@
 
-import logging
-import time
-
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
@@ -10,8 +7,6 @@ if __package__ == "rag":
 else:
     from ..vector_db.croma import open_collection
 
-
-logger = logging.getLogger(__name__)
 
 
 class Retriever:
@@ -28,8 +23,6 @@ class Retriever:
         self.embeddings = embeddings
 
     def index(self, document_id: str, chunks: list[Document]) -> None:
-        total_start = time.perf_counter()
-
         if len(chunks) > min(2000, self.client.get_max_batch_size()):
             raise ValueError(
                 "The document is too large to index in one operation."
@@ -40,42 +33,21 @@ class Retriever:
             for chunk in chunks
         ]
 
-        check_start = time.perf_counter()
-
         existing = self.collection.get(
             where={"document_id": document_id},
             include=[]
         )
 
-        check_time = time.perf_counter() - check_start
-
+        # Skip if the document is already indexed
         if set(existing["ids"]) == set(ids):
-            logger.info(
-                "RAG indexing skipped: document already indexed | "
-                "chunks=%s | check_time=%.2f sec",
-                len(chunks),
-                check_time
-            )
             return
 
         texts = [chunk.page_content for chunk in chunks]
 
         # Step 1: Generate embeddings
-        embedding_start = time.perf_counter()
-
         vectors = self.embeddings.embed_documents(texts)
 
-        embedding_time = time.perf_counter() - embedding_start
-
-        logger.info(
-            "RAG EMBEDDING COMPLETED | chunks=%s | time=%.2f sec",
-            len(texts),
-            embedding_time
-        )
-
         # Step 2: Store vectors in ChromaDB
-        upsert_start = time.perf_counter()
-
         self.collection.upsert(
             ids=ids,
             embeddings=vectors,
@@ -84,25 +56,6 @@ class Retriever:
                 dict(chunk.metadata, document_id=document_id)
                 for chunk in chunks
             ],
-        )
-
-        upsert_time = time.perf_counter() - upsert_start
-        total_time = time.perf_counter() - total_start
-
-        logger.info(
-            "RAG CHROMA UPSERT COMPLETED | time=%.2f sec",
-            upsert_time
-        )
-
-        logger.info(
-            "RAG INDEXING TOTAL | chunks=%s | "
-            "check=%.2f sec | embedding=%.2f sec | "
-            "upsert=%.2f sec | total=%.2f sec",
-            len(chunks),
-            check_time,
-            embedding_time,
-            upsert_time,
-            total_time
         )
 
     def search(

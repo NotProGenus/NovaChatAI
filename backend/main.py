@@ -1,20 +1,6 @@
-import json
-import logging
-from urllib.request import urlopen
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from database import Base, engine
 from fastapi.middleware.cors import CORSMiddleware
-
-# Enable INFO-level application logs
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-)
-
-logging.getLogger().setLevel(logging.INFO)
-logging.getLogger("routers.ragrouter").setLevel(logging.INFO)
-
 from routers.general import router as general_router
 from routers.google_auth import router as google_router
 from routers.github_auth import router as github_router
@@ -43,23 +29,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
-
-
-# TEMPORARY: Check Render outbound IP and location
-@app.get("/debug/outbound-ip")
-def check_outbound_ip():
-    try:
-        with urlopen(
-            "https://ipinfo.io/json",
-            timeout=10
-        ) as response:
-            return json.loads(response.read())
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Outbound IP check failed: {str(e)}"
-        )
 
 
 app.include_router(general_router)

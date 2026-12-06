@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/api_config.dart';
@@ -13,8 +12,6 @@ class ApiService {
 
   ApiService() {
     // Setup Dio
-    debugPrint('API BASE URL: ${ApiConfig.baseUrl}');
-
     dio = Dio(
       BaseOptions(
         baseUrl: ApiConfig.baseUrl,
