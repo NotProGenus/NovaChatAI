@@ -10,6 +10,8 @@ class ChatInput extends StatelessWidget {
   final String? attachmentName;
   final VoidCallback? onRemoveAttachment;
 
+  final bool isUploading;
+
   const ChatInput({
     super.key,
     required this.controller,
@@ -17,9 +19,12 @@ class ChatInput extends StatelessWidget {
     this.onFileTap,
     this.attachmentName,
     this.onRemoveAttachment,
+    this.isUploading = false,
   });
 
   void _handleSend() {
+    if (isUploading) return;
+
     if (controller.text.trim().isNotEmpty) {
       onSend();
     }
@@ -28,6 +33,7 @@ class ChatInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
     final r = Responsive.of(context);
 
     return Container(
@@ -59,39 +65,67 @@ class ChatInput extends StatelessWidget {
                       SizedBox(width: r.w(8)),
 
                       Expanded(
-                        child: Text(
-                          attachmentName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: isDark
-                                ? AppColors.darkText
-                                : AppColors.lightText,
-                            fontSize: r.sp(13),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              attachmentName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isDark
+                                    ? AppColors.darkText
+                                    : AppColors.lightText,
+                                fontSize: r.sp(13),
+                              ),
+                            ),
+
+                            if (isUploading)
+                              Text(
+                                'Uploading document...',
+                                style: TextStyle(
+                                  color: isDark
+                                      ? AppColors.darkTextSecondary
+                                      : AppColors.lightTextSecondary,
+                                  fontSize: r.sp(11),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
 
-                      IconButton(
-                        onPressed: onRemoveAttachment,
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: r.icon(19),
-                          color: isDark
-                              ? AppColors.darkTextSecondary
-                              : AppColors.lightTextSecondary,
+                      if (isUploading)
+                        Padding(
+                          padding: r.symmetricPadding(horizontal: 8),
+                          child: SizedBox(
+                            width: r.w(18),
+                            height: r.w(18),
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          onPressed: onRemoveAttachment,
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: r.icon(19),
+                            color: isDark
+                                ? AppColors.darkTextSecondary
+                                : AppColors.lightTextSecondary,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
 
-              //Input row
-
+              // INPUT ROW
               Row(
                 children: [
                   IconButton(
-                    onPressed: onFileTap,
+                    onPressed: isUploading ? null : onFileTap,
                     icon: Icon(
                       Icons.attach_file_rounded,
                       color: isDark ? AppColors.darkText : AppColors.lightText,
@@ -104,7 +138,9 @@ class ChatInput extends StatelessWidget {
                       controller: controller,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
-                        hintText: 'Type a message...',
+                        hintText: isUploading
+                            ? 'Uploading document...'
+                            : 'Type a message...',
                         hintStyle: TextStyle(
                           color: isDark
                               ? AppColors.darkTextSecondary
@@ -128,13 +164,15 @@ class ChatInput extends StatelessWidget {
                   ),
 
                   GestureDetector(
-                    onTap: _handleSend,
+                    onTap: isUploading ? null : _handleSend,
                     child: Container(
                       width: r.w(40),
                       height: r.w(40),
                       margin: r.symmetricPadding(horizontal: 6),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primaryBlue,
+                      decoration: BoxDecoration(
+                        color: isUploading
+                            ? Colors.grey
+                            : AppColors.primaryBlue,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -153,6 +191,7 @@ class ChatInput extends StatelessWidget {
     );
   }
 }
+
 
 
 

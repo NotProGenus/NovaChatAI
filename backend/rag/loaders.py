@@ -1,4 +1,8 @@
 import os
+# Limit Tesseract OpenMP threads for low-CPU environments.
+os.environ["OMP_THREAD_LIMIT"] = "1"
+os.environ["OMP_NUM_THREADS"] = "1"
+
 import time
 import logging
 
@@ -18,11 +22,13 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+
 # Tesseract executable path
 tesseract_path = os.getenv("TESSERACT_PATH")
 
 if tesseract_path:
     pytesseract.pytesseract.tesseract_cmd = tesseract_path
+
 
 # Poppler bin folder path
 POPPLER_PATH = os.getenv("POPPLER_PATH") or None
@@ -82,15 +88,18 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                         "Poppler folder not found. Check POPPLER_PATH in .env."
                     )
 
-                # Convert PDF page into image
-                render_start = time.perf_counter()
+                images = []
 
                 try:
+                    # Convert PDF page into grayscale image
+                    render_start = time.perf_counter()
+
                     images = convert_from_bytes(
                         data,
                         first_page=page_number,
                         last_page=page_number,
-                        dpi=200,
+                        dpi=150,
+                        grayscale=True,
                         poppler_path=POPPLER_PATH
                     )
 
@@ -102,30 +111,37 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                         render_time
                     )
 
-                    # Perform OCR
-                    ocr_start = time.perf_counter()
-
                     if images:
+
+                        # Optimized Tesseract OCR
+                        ocr_start = time.perf_counter()
+
                         text = pytesseract.image_to_string(
                             images[0],
-                            lang="eng"
+                            lang="eng",
+                            config="--oem 1 --psm 6",
                         )
 
-                    ocr_time = time.perf_counter() - ocr_start
+                        ocr_time = time.perf_counter() - ocr_start
 
-                    logger.info(
-                        "TESSERACT OCR | page=%s | time=%.2f sec | "
-                        "characters=%s",
-                        page_number,
-                        ocr_time,
-                        len(text.strip())
-                    )
+                        logger.info(
+                            "TESSERACT OCR | page=%s | time=%.2f sec | "
+                            "characters=%s",
+                            page_number,
+                            ocr_time,
+                            len(text.strip())
+                        )
 
                 except Exception as exc:
                     raise ValueError(
                         f"OCR failed on PDF page {page_number}. "
                         "Check Tesseract and Poppler installation."
                     ) from exc
+
+                finally:
+                    # Release image memory after OCR
+                    for image in images:
+                        image.close()
 
             # Step 3: Store extracted text
             if text.strip():
@@ -200,5 +216,3 @@ def load_document(filename: str, data: bytes) -> list[Document]:
     )
 
     return documents
-
-

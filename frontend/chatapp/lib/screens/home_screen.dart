@@ -31,11 +31,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final AuthService _authService = AuthService();
 
   final TextEditingController _messageController = TextEditingController();
+
   final ScrollController _scrollController = ScrollController();
+
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool _isTyping = false;
   bool _isLoadingSessions = true;
+  bool _isUploadingDocument = false;
 
   PlatformFile? selectedFile;
 
@@ -75,42 +78,69 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   // FILE PICKER AND DOCUMENT UPLOAD
   Future<void> _pickFile() async {
+    if (_isUploadingDocument) return;
+
     try {
-      final files = await FilePicker.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'txt'],
       );
 
-      if (files.isNotEmpty) {
-        final file = files.first;
-        final bytes = await file.readAsBytes();
+      if (result.isEmpty) return;
 
+      final file = result.first;
+      final bytes = await file.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        selectedFile = file;
+        _documentId = null;
+        _isUploadingDocument = true;
+      });
+
+      debugPrint('Selected File: ${file.name}');
+      debugPrint('BEFORE DOCUMENT UPLOAD');
+
+      final response = await _chatService.uploadDocument(
+        filename: file.name,
+        bytes: bytes,
+      );
+
+      if (!mounted) return;
+
+      final documentId = response['document_id']?.toString();
+
+      if (documentId == null || documentId.isEmpty) {
+        throw Exception('Document ID missing in upload response.');
+      }
+
+      setState(() {
+        _documentId = documentId;
+      });
+
+      debugPrint('AFTER DOCUMENT UPLOAD');
+      debugPrint('DOCUMENT UPLOAD RESPONSE: $response');
+      debugPrint('DOCUMENT ID: $_documentId');
+    } catch (e) {
+      debugPrint('FILE UPLOAD ERROR: $e');
+
+      if (mounted) {
         setState(() {
-          selectedFile = file;
+          selectedFile = null;
           _documentId = null;
         });
 
-        debugPrint('Selected File: ${file.name}');
-        debugPrint('BEFORE DOCUMENT UPLOAD');
-
-        final response = await _chatService.uploadDocument(
-          filename: file.name,
-          bytes: bytes,
-        );
-
-        debugPrint('AFTER DOCUMENT UPLOAD');
-
-        if (!mounted) return;
-
-        setState(() {
-          _documentId = response['document_id']?.toString();
-        });
-
-        debugPrint('DOCUMENT UPLOAD RESPONSE: $response');
-        debugPrint('DOCUMENT ID: $_documentId');
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Document upload failed: $e')));
       }
-    } catch (e) {
-      debugPrint('FILE UPLOAD ERROR: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingDocument = false;
+        });
+      }
     }
   }
 
@@ -124,6 +154,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // SEND MESSAGE
   Future<void> _sendMessage(String text) async {
     final message = text.trim();
+
+    // Prevent sending while document is uploading.
+    if (_isUploadingDocument) {
+      debugPrint('DOCUMENT STILL UPLOADING - PLEASE WAIT');
+      return;
+    }
 
     if (message.isEmpty || _isTyping) return;
 
@@ -180,11 +216,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       setState(() {});
       _scrollToBottom();
 
-      // DEBUG: Check document ID and RAG condition.
+      // Check document ID and RAG condition.
       debugPrint('CURRENT DOCUMENT ID: $_documentId');
 
       debugPrint(
-        'RAG CONDITION: ${_documentId != null && _documentId!.isNotEmpty}',
+        'RAG CONDITION: '
+        '${_documentId != null && _documentId!.isNotEmpty}',
       );
 
       if (_documentId != null && _documentId!.isNotEmpty) {
@@ -424,6 +461,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
     final r = Responsive.of(context);
 
     return Scaffold(
@@ -457,14 +495,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ChatInput(
             controller: _messageController,
             onSend: () => _sendMessage(_messageController.text),
-            onFileTap: _pickFile,
+            onFileTap: _isUploadingDocument ? null : _pickFile,
             attachmentName: selectedFile?.name,
-            onRemoveAttachment: () {
-              setState(() {
-                selectedFile = null;
-                _documentId = null;
-              });
-            },
+            isUploading: _isUploadingDocument,
+            onRemoveAttachment: _isUploadingDocument
+                ? null
+                : () {
+                    setState(() {
+                      selectedFile = null;
+                      _documentId = null;
+                    });
+                  },
           ),
         ],
       ),
@@ -595,4 +636,5 @@ class _BouncingDotState extends State<_BouncingDot>
     );
   }
 }
+
 
