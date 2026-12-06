@@ -1,8 +1,12 @@
-
 import os
+import time
+import logging
+
 from io import BytesIO
 from pathlib import Path, PureWindowsPath
+
 import pytesseract
+
 from dotenv import load_dotenv
 from langchain_core.documents import Document
 from pdf2image import convert_from_bytes
@@ -11,6 +15,8 @@ from pypdf.errors import PdfReadError
 
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 # Tesseract executable path
 tesseract_path = os.getenv("TESSERACT_PATH")
@@ -24,20 +30,46 @@ POPPLER_PATH = os.getenv("POPPLER_PATH") or None
 
 def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
 
+    total_start = time.perf_counter()
+
     try:
+        reader_start = time.perf_counter()
+
         reader = PdfReader(BytesIO(data))
 
         if reader.is_encrypted:
             raise ValueError("Upload a PDF without password protection.")
 
+        reader_time = time.perf_counter() - reader_start
+
+        logger.info(
+            "PDF READER INITIALIZATION | time=%.2f sec | pages=%s",
+            reader_time,
+            len(reader.pages)
+        )
+
         documents = []
 
         for page_number, page in enumerate(reader.pages, 1):
 
-            # First try normal text extraction using PyPDF
+            page_start = time.perf_counter()
+
+            # Step 1: Normal text extraction
+            extraction_start = time.perf_counter()
+
             text = page.extract_text() or ""
 
-            # If no text is found, use OCR
+            extraction_time = time.perf_counter() - extraction_start
+
+            logger.info(
+                "PDF TEXT EXTRACTION | page=%s | time=%.2f sec | "
+                "text_found=%s",
+                page_number,
+                extraction_time,
+                bool(text.strip())
+            )
+
+            # Step 2: OCR if normal extraction fails
             if not text.strip():
 
                 if not tesseract_path or not Path(tesseract_path).is_file():
@@ -50,6 +82,9 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                         "Poppler folder not found. Check POPPLER_PATH in .env."
                     )
 
+                # Convert PDF page into image
+                render_start = time.perf_counter()
+
                 try:
                     images = convert_from_bytes(
                         data,
@@ -59,11 +94,32 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                         poppler_path=POPPLER_PATH
                     )
 
+                    render_time = time.perf_counter() - render_start
+
+                    logger.info(
+                        "PDF IMAGE CONVERSION | page=%s | time=%.2f sec",
+                        page_number,
+                        render_time
+                    )
+
+                    # Perform OCR
+                    ocr_start = time.perf_counter()
+
                     if images:
                         text = pytesseract.image_to_string(
                             images[0],
                             lang="eng"
                         )
+
+                    ocr_time = time.perf_counter() - ocr_start
+
+                    logger.info(
+                        "TESSERACT OCR | page=%s | time=%.2f sec | "
+                        "characters=%s",
+                        page_number,
+                        ocr_time,
+                        len(text.strip())
+                    )
 
                 except Exception as exc:
                     raise ValueError(
@@ -71,7 +127,7 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                         "Check Tesseract and Poppler installation."
                     ) from exc
 
-            # Store extracted text
+            # Step 3: Store extracted text
             if text.strip():
                 documents.append(
                     Document(
@@ -83,6 +139,23 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                     )
                 )
 
+            page_time = time.perf_counter() - page_start
+
+            logger.info(
+                "PDF PAGE COMPLETED | page=%s | time=%.2f sec",
+                page_number,
+                page_time
+            )
+
+        total_time = time.perf_counter() - total_start
+
+        logger.info(
+            "PDF EXTRACTION TOTAL | pages=%s | documents=%s | time=%.2f sec",
+            len(reader.pages),
+            len(documents),
+            total_time
+        )
+
         return documents
 
     except PdfReadError as exc:
@@ -90,6 +163,8 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
 
 
 def load_document(filename: str, data: bytes) -> list[Document]:
+
+    total_start = time.perf_counter()
 
     source = PureWindowsPath(filename).name
     suffix = PureWindowsPath(source).suffix.lower()
@@ -118,5 +193,12 @@ def load_document(filename: str, data: bytes) -> list[Document]:
     if not documents:
         raise ValueError("No readable text found, even after OCR.")
 
+    logger.info(
+        "LOAD DOCUMENT TOTAL | filename=%s | time=%.2f sec",
+        source,
+        time.perf_counter() - total_start
+    )
+
     return documents
+
 
