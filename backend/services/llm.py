@@ -1,7 +1,10 @@
 import json
 import os
+from dotenv import load_dotenv
 from langchain_google_genai import ChatGoogleGenerativeAI
 
+
+load_dotenv()
 
 NO_ANSWER = "I couldn't find an answer in your documents."
 
@@ -26,13 +29,13 @@ REWRITE_PROMPT = """Rewrite the user's latest question as a standalone search qu
 Keep the same language and meaning. Return only the rewritten question, nothing else."""
 
 
-def _create_llm() -> ChatGoogleGenerativeAI:
+def create_llm() -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(
         model=os.getenv("RAG_CHAT_MODEL", "gemini-3.5-flash-lite"),
     )
 
 
-def _reply_text(reply) -> str:
+def reply_text(reply) -> str:
     content = reply.content
 
     if isinstance(content, str):
@@ -44,7 +47,7 @@ def _reply_text(reply) -> str:
     ).strip()
 
 
-def _trim_history(history: list[dict] | None) -> list[dict]:
+def trim_history(history: list[dict] | None) -> list[dict]:
     return [
         {
             "role": message["role"],
@@ -57,7 +60,7 @@ def _trim_history(history: list[dict] | None) -> list[dict]:
 
 def rewrite_question(question: str, history: list[dict] | None) -> str:
     """Turn a follow-up question into one that can be searched on its own."""
-    history = _trim_history(history)
+    history = trim_history(history)
 
     if not history:
         return question.strip()
@@ -71,7 +74,7 @@ def rewrite_question(question: str, history: list[dict] | None) -> str:
     ]
 
     try:
-        rewritten = _reply_text(_create_llm().invoke(messages))
+        rewritten = reply_text(create_llm().invoke(messages))
     except Exception:
         # Fall back to the original question if the rewrite fails
         return question.strip()
@@ -91,7 +94,7 @@ def generate_answer(
         ("system", ANSWER_PROMPT),
         ("human", json.dumps(
             {
-                "conversation_history": _trim_history(history),
+                "conversation_history": trim_history(history),
                 "question": question,
                 "passages": passages,
             },
@@ -99,7 +102,7 @@ def generate_answer(
         )),
     ]
 
-    answer = _reply_text(_create_llm().invoke(messages))
+    answer = reply_text(create_llm().invoke(messages))
 
     if not answer:
         raise RuntimeError("The model returned no answer text.")

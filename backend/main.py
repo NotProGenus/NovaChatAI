@@ -8,11 +8,13 @@ from routers.chat import router as chat_router
 from routers.normal_auth import router as normal_router
 from routers.ragrouter import router as rag_router
 from routers.pass_reset import router as password_reset_router
+from routers.jobs import router as jobs_router
 
 from models.user import User
 from models.chat_session import ChatSession
 from models.messages import Message
 from models.pass_reset import PasswordResetOTP
+from models.resume import Resume
 
 
 app = FastAPI(
@@ -38,4 +40,5 @@ app.include_router(chat_router)
 app.include_router(normal_router)
 app.include_router(rag_router)
 app.include_router(password_reset_router)
+app.include_router(jobs_router)
 

@@ -11,6 +11,7 @@ class HistoryDrawer extends StatelessWidget {
   final void Function(String sessionId) onDeleteSession;
   final void Function(String sessionId, String newTitle) onRenameSession;
   final VoidCallback onLogout;
+  final VoidCallback onOpenJobs;
   final bool isDarkMode;
   final void Function(bool value) onDarkModeToggle;
   final String? currentSessionId;
@@ -23,6 +24,7 @@ class HistoryDrawer extends StatelessWidget {
     required this.onDeleteSession,
     required this.onRenameSession,
     required this.onLogout,
+    required this.onOpenJobs,
     required this.isDarkMode,
     required this.onDarkModeToggle,
     this.currentSessionId,
@@ -98,6 +100,34 @@ class HistoryDrawer extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            ),
+
+            // Jobs
+            Padding(
+              padding: r.symmetricPadding(horizontal: 8),
+              child: ListTile(
+                leading: Icon(
+                  Icons.work_outline,
+                  color: AppColors.primaryBlue,
+                  size: r.icon(22),
+                ),
+                title: Text(
+                  'Jobs for you',
+                  style: TextStyle(
+                    color: isDark ? AppColors.darkText : AppColors.lightText,
+                    fontSize: r.sp(15),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                dense: true,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(r.r(12)),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  onOpenJobs();
+                },
               ),
             ),
 
