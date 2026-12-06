@@ -193,7 +193,11 @@ class ChatService {
     final response = await _apiService.dio.post(
       '/rag/upload',
       data: formData,
-      options: Options(contentType: 'multipart/form-data'),
+      options: Options(
+        contentType: 'multipart/form-data',
+        receiveTimeout: const Duration(minutes: 4),
+        sendTimeout: const Duration(minutes: 2),
+      ),
     );
 
     return Map<String, dynamic>.from(response.data);

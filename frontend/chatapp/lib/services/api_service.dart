@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/api_config.dart';
@@ -11,7 +12,9 @@ class ApiService {
   Future<String?>? _refreshFuture;
 
   ApiService() {
-    //Setup Dio
+    // Setup Dio
+    debugPrint('API BASE URL: ${ApiConfig.baseUrl}');
+
     dio = Dio(
       BaseOptions(
         baseUrl: ApiConfig.baseUrl,
@@ -39,6 +42,7 @@ class ApiService {
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
+
           handler.next(options);
         },
 
@@ -70,7 +74,6 @@ class ApiService {
             }
 
             options.headers['Authorization'] = 'Bearer $newToken';
-
             options.extra['retried'] = true;
 
             final response = await dio.fetch(options);
@@ -126,7 +129,6 @@ class ApiService {
 
       return newAccessToken.toString();
     } catch (e) {
-
       await storage.delete(key: 'access_token');
       await storage.delete(key: 'refresh_token');
 
@@ -134,5 +136,6 @@ class ApiService {
     }
   }
 }
+
 
 

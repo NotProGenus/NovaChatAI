@@ -31,18 +31,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final AuthService _authService = AuthService();
 
   final TextEditingController _messageController = TextEditingController();
-
   final ScrollController _scrollController = ScrollController();
-
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool _isTyping = false;
   bool _isLoadingSessions = true;
 
-  // Select file
   PlatformFile? selectedFile;
 
-  // Upload document ID returned by the RAG backend
   String? _documentId;
 
   List<ChatMessage> get _currentMessages =>
@@ -87,8 +83,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       if (files.isNotEmpty) {
         final file = files.first;
-
-        // Read selected file bytes
         final bytes = await file.readAsBytes();
 
         setState(() {
@@ -97,11 +91,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         });
 
         debugPrint('Selected File: ${file.name}');
+        debugPrint('BEFORE DOCUMENT UPLOAD');
 
         final response = await _chatService.uploadDocument(
           filename: file.name,
           bytes: bytes,
         );
+
+        debugPrint('AFTER DOCUMENT UPLOAD');
 
         if (!mounted) return;
 
@@ -142,18 +139,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ? '${message.substring(0, 30)}...'
             : message;
 
+        debugPrint('BEFORE CREATE SESSION');
+
         await _chatService.createSession(title: title);
+
+        debugPrint('AFTER CREATE SESSION');
       }
 
       final currentSession = _chatService.currentSession!;
 
-      // Check whether this is the first user message.
       final isFirstUserMessage = currentSession.messages
           .where((m) => m.isUser)
           .isEmpty;
 
       // Save user message in backend database.
+      debugPrint('BEFORE SAVING USER MESSAGE');
+
       await _chatService.sendMessage(message);
+
+      debugPrint('AFTER SAVING USER MESSAGE');
 
       // Rename "New Chat" using the first message.
       if (isFirstUserMessage && currentSession.title == 'New Chat') {
@@ -161,10 +165,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ? '${message.substring(0, 30)}...'
             : message;
 
+        debugPrint('BEFORE UPDATE SESSION');
+
         await _chatService.updateSession(
           sessionId: currentSession.id,
           title: title,
         );
+
+        debugPrint('AFTER UPDATE SESSION');
       }
 
       if (!mounted) return;
@@ -172,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       setState(() {});
       _scrollToBottom();
 
-      // DEBUG: Check document ID and RAG condition
+      // DEBUG: Check document ID and RAG condition.
       debugPrint('CURRENT DOCUMENT ID: $_documentId');
 
       debugPrint(
@@ -180,44 +188,50 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       );
 
       if (_documentId != null && _documentId!.isNotEmpty) {
-        // GET AI ANSWER FROM RAG BACKEND
-        debugPrint('CALLING RAG QUERY NOW');
+        // GET AI ANSWER FROM RAG BACKEND.
+        debugPrint('BEFORE RAG QUERY');
 
         final response = await _chatService.askDocument(
           question: message,
           documentId: _documentId,
         );
 
+        debugPrint('AFTER RAG QUERY');
         debugPrint('RAG QUERY RESPONSE: $response');
 
         final answer = response['answer']?.toString() ?? '';
 
-        // Save RAG AI response in backend database.
+        debugPrint('BEFORE SAVING AI RESPONSE');
+
         await _chatService.addMessage(
           sessionId: currentSession.id,
           content: answer,
           role: 'assistant',
         );
+
+        debugPrint('AFTER SAVING AI RESPONSE');
       } else {
-        // EXISTING DUMMY AI RESPONSE
+        // EXISTING DUMMY AI RESPONSE.
         debugPrint('DOCUMENT ID EMPTY - USING DUMMY RESPONSE');
 
         await Future.delayed(const Duration(milliseconds: 800));
 
         if (!mounted) return;
 
-        // Generate response without adding it locally.
         final aiMessage = _chatService.generateAIResponse(
           message,
           addToSession: false,
         );
 
-        // Save dummy AI response in backend database.
+        debugPrint('BEFORE SAVING DUMMY AI RESPONSE');
+
         await _chatService.addMessage(
           sessionId: currentSession.id,
           content: aiMessage.text,
           role: 'assistant',
         );
+
+        debugPrint('AFTER SAVING DUMMY AI RESPONSE');
       }
 
       if (!mounted) return;
@@ -227,8 +241,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       });
 
       _scrollToBottom();
-    } catch (e) {
+    } catch (e, stackTrace) {
       debugPrint('SEND MESSAGE ERROR: $e');
+      debugPrint('SEND MESSAGE STACK TRACE: $stackTrace');
 
       if (!mounted) return;
 
@@ -284,7 +299,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     try {
       await _chatService.deleteChatSession(sessionId: sessionId);
 
-      // Load messages of the next selected session.
       final currentSession = _chatService.currentSession;
 
       if (currentSession != null) {
@@ -410,7 +424,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final r = Responsive.of(context);
 
     return Scaffold(
@@ -418,9 +431,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       backgroundColor: isDark
           ? AppColors.darkBackground
           : AppColors.lightBackground,
-
       appBar: _buildAppBar(isDark, r),
-
       drawer: HistoryDrawer(
         chatService: _chatService,
         currentSessionId: _chatService.currentSession?.id,
@@ -434,7 +445,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           widget.mythemeNotifier.setDarkMode(value);
         },
       ),
-
       body: Column(
         children: [
           Expanded(
@@ -444,7 +454,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ? _buildChatView(r)
                 : _buildWelcomeView(isDark, r),
           ),
-
           ChatInput(
             controller: _messageController,
             onSend: () => _sendMessage(_messageController.text),
@@ -586,3 +595,4 @@ class _BouncingDotState extends State<_BouncingDot>
     );
   }
 }
+
