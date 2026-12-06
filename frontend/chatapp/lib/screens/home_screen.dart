@@ -172,6 +172,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           .where((m) => m.isUser)
           .isEmpty;
 
+      // Earlier messages, captured before the new one is added.
+      final history = List<ChatMessage>.of(currentSession.messages);
+
       // Save user message in backend database.
       await _chatService.sendMessage(message);
 
@@ -198,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         final response = await _chatService.askDocument(
           question: message,
           documentId: _documentId,
+          history: history,
         );
 
         final answer = response['answer']?.toString() ?? '';

@@ -71,7 +71,8 @@ async def query_document(
         result = pipeline.ask(
             question=data.question,
             document_id=data.document_id,
-            k=data.k
+            k=data.k,
+            history=[message.model_dump() for message in data.history]
         )
 
         return result
