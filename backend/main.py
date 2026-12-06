@@ -1,9 +1,19 @@
 import json
+import logging
 from urllib.request import urlopen
 
 from fastapi import FastAPI, HTTPException
 from database import Base, engine
 from fastapi.middleware.cors import CORSMiddleware
+
+# Enable INFO-level application logs
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+)
+
+logging.getLogger().setLevel(logging.INFO)
+logging.getLogger("routers.ragrouter").setLevel(logging.INFO)
 
 from routers.general import router as general_router
 from routers.google_auth import router as google_router
@@ -59,3 +69,4 @@ app.include_router(chat_router)
 app.include_router(normal_router)
 app.include_router(rag_router)
 app.include_router(password_reset_router)
+
