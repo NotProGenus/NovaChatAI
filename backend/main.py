@@ -1,6 +1,10 @@
-from fastapi import FastAPI
+import json
+from urllib.request import urlopen
+
+from fastapi import FastAPI, HTTPException
 from database import Base, engine
 from fastapi.middleware.cors import CORSMiddleware
+
 from routers.general import router as general_router
 from routers.google_auth import router as google_router
 from routers.github_auth import router as github_router
@@ -8,6 +12,7 @@ from routers.chat import router as chat_router
 from routers.normal_auth import router as normal_router
 from routers.ragrouter import router as rag_router
 from routers.pass_reset import router as password_reset_router
+
 from models.user import User
 from models.chat_session import ChatSession
 from models.messages import Message
@@ -28,6 +33,24 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
+
+
+# TEMPORARY: Check Render outbound IP and location
+@app.get("/debug/outbound-ip")
+def check_outbound_ip():
+    try:
+        with urlopen(
+            "https://ipinfo.io/json",
+            timeout=10
+        ) as response:
+            return json.loads(response.read())
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Outbound IP check failed: {str(e)}"
+        )
+
 
 app.include_router(general_router)
 app.include_router(google_router)
