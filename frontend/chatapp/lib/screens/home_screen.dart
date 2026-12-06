@@ -172,12 +172,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       setState(() {});
       _scrollToBottom();
 
+      // DEBUG: Check document ID and RAG condition
+      debugPrint('CURRENT DOCUMENT ID: $_documentId');
+
+      debugPrint(
+        'RAG CONDITION: ${_documentId != null && _documentId!.isNotEmpty}',
+      );
+
       if (_documentId != null && _documentId!.isNotEmpty) {
         // GET AI ANSWER FROM RAG BACKEND
+        debugPrint('CALLING RAG QUERY NOW');
+
         final response = await _chatService.askDocument(
           question: message,
           documentId: _documentId,
         );
+
+        debugPrint('RAG QUERY RESPONSE: $response');
 
         final answer = response['answer']?.toString() ?? '';
 
@@ -189,6 +200,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         );
       } else {
         // EXISTING DUMMY AI RESPONSE
+        debugPrint('DOCUMENT ID EMPTY - USING DUMMY RESPONSE');
+
         await Future.delayed(const Duration(milliseconds: 800));
 
         if (!mounted) return;
