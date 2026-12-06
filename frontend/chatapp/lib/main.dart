@@ -15,6 +15,9 @@ Future<void> main() async {
   await dotenv.load(fileName: ".env");
 
   // Initialize Google Sign-In
+  debugPrint(
+    'GOOGLE SERVER CLIENT ID: ${dotenv.env['GOOGLE_SERVER_CLIENT_ID']}',
+  );
   await GoogleSignIn.instance.initialize(
     serverClientId: dotenv.env['GOOGLE_SERVER_CLIENT_ID'],
   );
