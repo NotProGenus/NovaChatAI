@@ -1,4 +1,7 @@
+
 import logging
+import time
+
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from security.auth import get_current_user
 from rag.pipeline import RAGPipeline
@@ -22,6 +25,8 @@ async def upload_document(
     current_user=Depends(get_current_user)
 ):
     try:
+        start_time = time.perf_counter()
+
         logger.info(
             "RAG upload started | user_id=%s | filename=%s",
             current_user.id,
@@ -36,9 +41,15 @@ async def upload_document(
             len(data)
         )
 
+        pipeline_start = time.perf_counter()
         pipeline = RAGPipeline(user_id=current_user.id)
 
-        logger.info("RAG pipeline initialized")
+        logger.info(
+            "RAG pipeline initialization took %.2f seconds",
+            time.perf_counter() - pipeline_start
+        )
+
+        ingest_start = time.perf_counter()
 
         result = pipeline.ingest(
             filename=file.filename,
@@ -46,9 +57,15 @@ async def upload_document(
         )
 
         logger.info(
-            "RAG upload successful | document_id=%s | chunks=%s",
+            "RAG ingestion took %.2f seconds",
+            time.perf_counter() - ingest_start
+        )
+
+        logger.info(
+            "RAG upload successful | document_id=%s | chunks=%s | total_time=%.2f seconds",
             result.get("document_id"),
-            result.get("chunks")
+            result.get("chunks"),
+            time.perf_counter() - start_time
         )
 
         return {
@@ -84,13 +101,24 @@ async def query_document(
     current_user=Depends(get_current_user)
 ):
     try:
+        total_start = time.perf_counter()
+
         logger.info(
             "RAG query started | user_id=%s | document_id=%s",
             current_user.id,
             data.document_id
         )
 
+        pipeline_start = time.perf_counter()
+
         pipeline = RAGPipeline(user_id=current_user.id)
+
+        logger.info(
+            "RAG pipeline initialization took %.2f seconds",
+            time.perf_counter() - pipeline_start
+        )
+
+        ask_start = time.perf_counter()
 
         result = pipeline.ask(
             question=data.question,
@@ -98,7 +126,15 @@ async def query_document(
             k=data.k
         )
 
-        logger.info("RAG query completed successfully")
+        logger.info(
+            "RAG ask execution took %.2f seconds",
+            time.perf_counter() - ask_start
+        )
+
+        logger.info(
+            "RAG query completed successfully | total_time=%.2f seconds",
+            time.perf_counter() - total_start
+        )
 
         return result
 
@@ -118,4 +154,5 @@ async def query_document(
             status_code=500,
             detail="Failed to generate an answer."
         )
+
 
