@@ -11,9 +11,9 @@ from .splitter import split_documents
 
 
 if __package__ == "rag":
-    from services.llm import NO_ANSWER, generate_answer
+    from services.llm import NO_ANSWER, generate_answer, rewrite_question
 else:
-    from ..services.llm import NO_ANSWER, generate_answer
+    from ..services.llm import NO_ANSWER, generate_answer, rewrite_question
 
 
 class RAGPipeline:
@@ -50,18 +50,22 @@ class RAGPipeline:
         question: str,
         *,
         document_id: str | None = None,
-        k: int = 4
+        k: int = 8,
+        history: list[dict] | None = None
     ) -> dict:
 
-        # Step 1: Retrieve relevant passages
+        # Step 1: Make follow-up questions searchable on their own
+        search_query = rewrite_question(question, history)
+
+        # Step 2: Retrieve relevant passages
         passages = self.retriever.search(
-            question.strip(),
+            search_query,
             k,
             document_id
         )
 
-        # Step 2: Generate answer using Gemini
-        result = generate_answer(question, passages)
+        # Step 3: Generate answer using Gemini
+        result = generate_answer(question, passages, history)
 
         return result
 

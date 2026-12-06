@@ -7,6 +7,7 @@ python-jose[cryptography]
 passlib[bcrypt]
 python-multipart
 pypdf
+pdfplumber
 chromadb
 langchain
 langchain-core

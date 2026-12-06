@@ -207,11 +207,32 @@ class ChatService {
   Future<Map<String, dynamic>> askDocument({
     required String question,
     String? documentId,
-    int k = 4,
+    int k = 8,
+    List<ChatMessage> history = const [],
   }) async {
+    // Send the last few messages so follow-up questions have context.
+    final recent = history.length > 6
+        ? history.sublist(history.length - 6)
+        : history;
+
+    final historyPayload = recent
+        .where((m) => m.text.trim().isNotEmpty)
+        .map(
+          (m) => {
+            'role': m.isUser ? 'user' : 'assistant',
+            'content': m.text.length > 2000 ? m.text.substring(0, 2000) : m.text,
+          },
+        )
+        .toList();
+
     final response = await _apiService.dio.post(
       '/rag/query',
-      data: {'question': question, 'document_id': documentId, 'k': k},
+      data: {
+        'question': question,
+        'document_id': documentId,
+        'k': k,
+        'history': historyPayload,
+      },
     );
 
     return Map<String, dynamic>.from(response.data);

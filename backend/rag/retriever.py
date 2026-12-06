@@ -42,6 +42,10 @@ class Retriever:
         if set(existing["ids"]) == set(ids):
             return
 
+        # Remove old chunks so a re-upload does not leave stale ones behind
+        if existing["ids"]:
+            self.collection.delete(ids=existing["ids"])
+
         texts = [chunk.page_content for chunk in chunks]
 
         # Step 1: Generate embeddings
