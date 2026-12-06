@@ -66,8 +66,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _isLoadingSessions = false;
       });
     } catch (e) {
-      debugPrint('LOAD SESSIONS ERROR: $e');
-
       if (!mounted) return;
 
       setState(() {
@@ -99,9 +97,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _isUploadingDocument = true;
       });
 
-      debugPrint('Selected File: ${file.name}');
-      debugPrint('BEFORE DOCUMENT UPLOAD');
-
       final response = await _chatService.uploadDocument(
         filename: file.name,
         bytes: bytes,
@@ -118,13 +113,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       setState(() {
         _documentId = documentId;
       });
-
-      debugPrint('AFTER DOCUMENT UPLOAD');
-      debugPrint('DOCUMENT UPLOAD RESPONSE: $response');
-      debugPrint('DOCUMENT ID: $_documentId');
     } catch (e) {
-      debugPrint('FILE UPLOAD ERROR: $e');
-
       if (mounted) {
         setState(() {
           selectedFile = null;
@@ -157,7 +146,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     // Prevent sending while document is uploading.
     if (_isUploadingDocument) {
-      debugPrint('DOCUMENT STILL UPLOADING - PLEASE WAIT');
       return;
     }
 
@@ -175,11 +163,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ? '${message.substring(0, 30)}...'
             : message;
 
-        debugPrint('BEFORE CREATE SESSION');
-
         await _chatService.createSession(title: title);
-
-        debugPrint('AFTER CREATE SESSION');
       }
 
       final currentSession = _chatService.currentSession!;
@@ -189,11 +173,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           .isEmpty;
 
       // Save user message in backend database.
-      debugPrint('BEFORE SAVING USER MESSAGE');
-
       await _chatService.sendMessage(message);
-
-      debugPrint('AFTER SAVING USER MESSAGE');
 
       // Rename "New Chat" using the first message.
       if (isFirstUserMessage && currentSession.title == 'New Chat') {
@@ -201,14 +181,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ? '${message.substring(0, 30)}...'
             : message;
 
-        debugPrint('BEFORE UPDATE SESSION');
-
         await _chatService.updateSession(
           sessionId: currentSession.id,
           title: title,
         );
-
-        debugPrint('AFTER UPDATE SESSION');
       }
 
       if (!mounted) return;
@@ -217,40 +193,22 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _scrollToBottom();
 
       // Check document ID and RAG condition.
-      debugPrint('CURRENT DOCUMENT ID: $_documentId');
-
-      debugPrint(
-        'RAG CONDITION: '
-        '${_documentId != null && _documentId!.isNotEmpty}',
-      );
-
       if (_documentId != null && _documentId!.isNotEmpty) {
         // GET AI ANSWER FROM RAG BACKEND.
-        debugPrint('BEFORE RAG QUERY');
-
         final response = await _chatService.askDocument(
           question: message,
           documentId: _documentId,
         );
 
-        debugPrint('AFTER RAG QUERY');
-        debugPrint('RAG QUERY RESPONSE: $response');
-
         final answer = response['answer']?.toString() ?? '';
-
-        debugPrint('BEFORE SAVING AI RESPONSE');
 
         await _chatService.addMessage(
           sessionId: currentSession.id,
           content: answer,
           role: 'assistant',
         );
-
-        debugPrint('AFTER SAVING AI RESPONSE');
       } else {
         // EXISTING DUMMY AI RESPONSE.
-        debugPrint('DOCUMENT ID EMPTY - USING DUMMY RESPONSE');
-
         await Future.delayed(const Duration(milliseconds: 800));
 
         if (!mounted) return;
@@ -260,15 +218,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           addToSession: false,
         );
 
-        debugPrint('BEFORE SAVING DUMMY AI RESPONSE');
-
         await _chatService.addMessage(
           sessionId: currentSession.id,
           content: aiMessage.text,
           role: 'assistant',
         );
-
-        debugPrint('AFTER SAVING DUMMY AI RESPONSE');
       }
 
       if (!mounted) return;
@@ -278,10 +232,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       });
 
       _scrollToBottom();
-    } catch (e, stackTrace) {
-      debugPrint('SEND MESSAGE ERROR: $e');
-      debugPrint('SEND MESSAGE STACK TRACE: $stackTrace');
-
+    } catch (e) {
       if (!mounted) return;
 
       setState(() {
@@ -304,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _documentId = null;
       });
     } catch (e) {
-      debugPrint('CREATE SESSION ERROR: $e');
+      // Ignore errors.
     }
   }
 
@@ -327,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       _scrollToBottom();
     } catch (e) {
-      debugPrint('SWITCH SESSION ERROR: $e');
+      // Ignore errors.
     }
   }
 
@@ -351,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _documentId = null;
       });
     } catch (e) {
-      debugPrint('DELETE SESSION ERROR: $e');
+      // Ignore errors.
     }
   }
 
@@ -364,7 +315,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       setState(() {});
     } catch (e) {
-      debugPrint('RENAME SESSION ERROR: $e');
+      // Ignore errors.
     }
   }
 
@@ -393,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         (route) => false,
       );
     } catch (e) {
-      debugPrint('LOGOUT ERROR: $e');
+      // Ignore errors.
     }
   }
 
