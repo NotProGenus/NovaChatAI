@@ -10,7 +10,6 @@ import '../widgets/chat_input.dart';
 import '../widgets/suggestion_card.dart';
 import '../widgets/history_drawer.dart';
 import 'welcome_screen.dart';
-import 'jobs_screen.dart';
 import '../services/auth_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -434,12 +433,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         onDeleteSession: _deleteSession,
         onRenameSession: _renameSession,
         onLogout: _logout,
-        onOpenJobs: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const JobsScreen()),
-          );
-        },
         isDarkMode: widget.mythemeNotifier.isDarkMode,
         onDarkModeToggle: (value) {
           widget.mythemeNotifier.setDarkMode(value);
