@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/chat_model.dart';
+import '../screens/career_hub_screen.dart';
 import '../services/chat_service.dart';
 import '../utils/constants.dart';
 import '../utils/responsive.dart';
@@ -42,7 +43,7 @@ class HistoryDrawer extends StatelessWidget {
           children: [
             // Header
             Padding(
-              padding: r.padding(left: 20, top: 16, right: 8, bottom: 8),
+              padding: r.padding(left: 20, top: 4, right: 8, bottom: 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -71,37 +72,42 @@ class HistoryDrawer extends StatelessWidget {
               ),
             ),
 
-            // New Chat button
             Padding(
-              padding: r.symmetricPadding(horizontal: 16, vertical: 8),
-              child: SizedBox(
-                width: double.infinity,
-                height: r.h(44),
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    onNewChat();
-                  },
-                  icon: Icon(Icons.add, size: r.icon(20)),
-                  label: Text(
-                    'New Chat',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: r.sp(15),
+              padding: r.padding(left: 16, top: 4, right: 16, bottom: 24),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ActionBox(
+                      icon: Icons.add_rounded,
+                      label: 'New',
+                      highlighted: true,
+                      isDark: isDark,
+                      onTap: () {
+                        Navigator.pop(context);
+                        onNewChat();
+                      },
                     ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primaryBlue,
-                    side: const BorderSide(color: AppColors.primaryBlue),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(r.r(12)),
+                    SizedBox(height: r.h(12)),
+                    _ActionBox(
+                      icon: Icons.work_outline_rounded,
+                      label: 'Career Hub',
+                      isDark: isDark,
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        navigator.pop();
+                        navigator.push(
+                          MaterialPageRoute(
+                            builder: (_) => const CareerHubScreen(),
+                          ),
+                        );
+                      },
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
-
-            SizedBox(height: r.h(8)),
 
             // Previous Chats header
             Padding(
@@ -175,32 +181,6 @@ class HistoryDrawer extends StatelessWidget {
               color: isDark ? AppColors.darkDivider : AppColors.lightDivider,
             ),
 
-            // Settings
-            ListTile(
-              leading: Icon(
-                Icons.settings_outlined,
-                color: isDark ? AppColors.darkText : AppColors.lightText,
-                size: r.icon(22),
-              ),
-              title: Text(
-                'Settings',
-                style: TextStyle(
-                  color: isDark ? AppColors.darkText : AppColors.lightText,
-                  fontSize: r.sp(15),
-                ),
-              ),
-              dense: true,
-              onTap: () {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Settings coming soon!'),
-                    duration: Duration(seconds: 1),
-                  ),
-                );
-              },
-            ),
-
             // Dark Mode toggle
             ListTile(
               leading: Icon(
@@ -251,6 +231,95 @@ class HistoryDrawer extends StatelessWidget {
   }
 }
 
+class _ActionBox extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool highlighted;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _ActionBox({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Responsive.of(context);
+    final radius = BorderRadius.circular(r.r(10));
+    final fg = highlighted
+        ? Colors.white
+        : (isDark ? AppColors.darkText : AppColors.lightText);
+
+    return Container(
+      width: r.w(150),
+      height: r.h(40),
+      decoration: BoxDecoration(
+        gradient: highlighted
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.primaryBlue, AppColors.gradientPurple],
+              )
+            : null,
+        color: highlighted
+            ? null
+            : (isDark ? AppColors.darkCard : AppColors.lightSurface),
+        borderRadius: radius,
+        border: highlighted
+            ? null
+            : Border.all(
+                color: isDark ? AppColors.darkDivider : const Color(0xFFE3E3E3),
+              ),
+        boxShadow: highlighted
+            ? [
+                BoxShadow(
+                  color: AppColors.gradientPurple.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(
+            padding: r.symmetricPadding(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: r.icon(20),
+                  color: highlighted ? Colors.white : AppColors.primaryBlue,
+                ),
+                SizedBox(width: r.w(10)),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: r.sp(14),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ChatHistoryTile extends StatelessWidget {
   final ChatSession session;
   final bool isActive;
@@ -277,8 +346,8 @@ class _ChatHistoryTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: isActive
             ? (isDark
-                ? AppColors.primaryBlueDark.withValues(alpha: 0.2)
-                : AppColors.primaryBlue.withValues(alpha: 0.08))
+                  ? AppColors.primaryBlueDark.withValues(alpha: 0.2)
+                  : AppColors.primaryBlue.withValues(alpha: 0.08))
             : Colors.transparent,
         borderRadius: BorderRadius.circular(r.r(10)),
       ),
@@ -290,8 +359,8 @@ class _ChatHistoryTile extends StatelessWidget {
           color: isActive
               ? AppColors.primaryBlue
               : (isDark
-                  ? AppColors.darkTextSecondary
-                  : AppColors.lightTextSecondary),
+                    ? AppColors.darkTextSecondary
+                    : AppColors.lightTextSecondary),
         ),
         title: Text(
           session.title,
