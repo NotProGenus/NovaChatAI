@@ -184,6 +184,46 @@ InputDecoration authInputDecoration({
   );
 }
 
+class AuthDivider extends StatelessWidget {
+  const AuthDivider({super.key});
+
+  Widget _line(List<Color> colors) {
+    return Expanded(
+      child: Container(
+        height: 1.2,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(1),
+          gradient: LinearGradient(colors: colors),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final purple = Colors.deepPurple.withValues(alpha: 0.35);
+    final pink = Colors.pinkAccent.withValues(alpha: 0.35);
+
+    return Row(
+      children: [
+        _line([Colors.transparent, purple]),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text(
+            "or",
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Colors.deepPurple.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
+        _line([pink, Colors.transparent]),
+      ],
+    );
+  }
+}
+
 class AuthSwitchLink extends StatelessWidget {
   final String prompt;
   final String action;

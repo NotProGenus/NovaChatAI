@@ -467,8 +467,8 @@ final storage = const FlutterSecureStorage();
                       ),
                       SizedBox(height: r.h(28)),
                       GradientButton(
-                        width: r.w(220),
-                        height: r.h(46),
+                        width: buttonWidth,
+                        height: socialButtonHeight,
                         onPressed: isLoading ? null : _signup,
                         child: isLoading
                             ? const SizedBox(
@@ -487,7 +487,9 @@ final storage = const FlutterSecureStorage();
                                 ),
                               ),
                       ),
-                      SizedBox(height: r.h(24)),
+                      SizedBox(height: r.h(26)),
+                      const AuthDivider(),
+                      SizedBox(height: r.h(20)),
                       _buildSocialButton(
                         width: buttonWidth,
                         height: socialButtonHeight,

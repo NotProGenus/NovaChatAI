@@ -446,8 +446,8 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
 
                       SizedBox(height: r.h(8)),
                       GradientButton(
-                        width: r.w(220),
-                        height: r.h(46),
+                        width: buttonWidth,
+                        height: socialButtonHeight,
                         onPressed: isLoading ? null : _login,
                         child: isLoading
                             ? const SizedBox(
@@ -466,7 +466,9 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                                 ),
                               ),
                       ),
-                      SizedBox(height: r.h(24)),
+                      SizedBox(height: r.h(26)),
+                      const AuthDivider(),
+                      SizedBox(height: r.h(20)),
                       _buildSocialButton(
                         width: buttonWidth,
                         height: socialButtonHeight,
