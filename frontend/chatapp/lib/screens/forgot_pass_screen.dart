@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
 import '../services/auth_service.dart';
 import 'reset_pass_screen.dart';
+import '../widgets/gradient_button.dart';
+import '../widgets/auth_widgets.dart';
+import '../utils/app_toast.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -49,28 +51,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           builder: (context) => ResetPasswordScreen(email: email),
         ),
       );
-    } on DioException catch (e) {
-      if (!mounted) return;
-
-      final message = e.response?.data is Map
-          ? e.response?.data['detail']?.toString()
-          : null;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message ?? 'Unable to send OTP. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
     } catch (e) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Something went wrong. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppToast.error(context, e, title: "Couldn't send the code");
     } finally {
       if (mounted) {
         setState(() {
@@ -84,73 +67,35 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[200],
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: const Text(
-          'NovaChat',
-          style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
-        ),
-      ),
+      appBar: authAppBar(context),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 30),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_reset, size: 75, color: Colors.blue),
-
-              const SizedBox(height: 25),
-
-              const Text(
-                'Forgot Password?',
-                style: TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
+              const AuthHeader(
+                title: 'Forgot password?',
+                subtitle:
+                    "We'll email you a code to reset it.",
               ),
 
-              const SizedBox(height: 12),
-
-              Text(
-                'Enter your registered email address. '
-                'We will send you an OTP to reset your password.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-              ),
-
-              const SizedBox(height: 35),
+              const SizedBox(height: 30),
 
               TextField(
                 controller: emailController,
                 keyboardType: TextInputType.emailAddress,
                 style: const TextStyle(color: Colors.black87),
-                decoration: InputDecoration(
-                  hintText: 'Email',
-                  hintStyle: TextStyle(color: Colors.grey[600]),
-                  prefixIcon: const Icon(
-                    Icons.email_outlined,
-                    color: Colors.grey,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
+                decoration: authInputDecoration(
+                  hint: 'Email',
+                  icon: Icons.email_outlined,
                 ),
               ),
 
               if (showError) ...[
                 const SizedBox(height: 8),
                 const Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.center,
                   child: Text(
                     'Please enter a valid email address.',
                     style: TextStyle(color: Colors.red, fontSize: 13),
@@ -160,28 +105,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
               const SizedBox(height: 22),
 
-              SizedBox(
+              GradientButton(
                 width: double.infinity,
                 height: 50,
-                child: ElevatedButton(
-                  onPressed: isLoading ? null : _sendOTP,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  child: isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Send OTP',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                onPressed: isLoading ? null : _sendOTP,
+                child: isLoading
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
                         ),
-                ),
+                      )
+                    : const Text(
+                        'Send OTP',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ],
           ),
@@ -190,4 +133,3 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 }
-

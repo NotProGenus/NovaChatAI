@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +8,9 @@ import 'package:chatapp/main.dart';
 import '../utils/responsive.dart';
 import '../services/auth_service.dart';
 import 'forgot_pass_screen.dart';
+import '../widgets/gradient_button.dart';
+import '../widgets/auth_widgets.dart';
+import '../utils/app_toast.dart';
 
 class GetstartedScreen extends StatefulWidget {
   const GetstartedScreen({super.key});
@@ -68,14 +70,8 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
           : email.split('@').first;
 
       await _saveTokenAndNavigate(response, userName);
-    } on DioException catch (e) {
-      final message = e.response?.data is Map
-          ? e.response?.data['detail']?.toString()
-          : null;
-
-      _showMessage(message ?? 'Login failed');
     } catch (e) {
-      _showMessage(e.toString());
+      _showError(e, "Couldn't log you in");
     } finally {
       if (mounted) {
         setState(() {
@@ -112,14 +108,8 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
           : account.displayName ?? account.email.split('@').first;
 
       await _saveTokenAndNavigate(response, userName);
-    } on DioException catch (e) {
-      final message = e.response?.data is Map
-          ? e.response?.data['detail']?.toString()
-          : null;
-
-      _showMessage(message ?? 'Google login failed');
     } catch (e) {
-      _showMessage(e.toString());
+      _showError(e, "Google sign-in failed");
     } finally {
       if (mounted) {
         setState(() {
@@ -196,8 +186,10 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                   );
 
                   if (!opened && dialogContext.mounted) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(
-                      const SnackBar(content: Text('Unable to open GitHub')),
+                    AppToast.show(
+                      dialogContext,
+                      'Unable to open GitHub',
+                      type: ToastType.error,
                     );
                   }
                 },
@@ -237,14 +229,8 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
           : 'User';
 
       await _saveTokenAndNavigate(response, userName);
-    } on DioException catch (e) {
-      final message = e.response?.data is Map
-          ? e.response?.data['detail']?.toString()
-          : null;
-
-      _showMessage(message ?? 'GitHub login failed');
     } catch (e) {
-      _showMessage(e.toString());
+      _showError(e, "GitHub sign-in failed");
     } finally {
       if (mounted) {
         setState(() {
@@ -287,12 +273,9 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
     );
   }
 
-  void _showMessage(String message) {
+  void _showError(Object error, String title) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    AppToast.error(context, error, title: title);
   }
 
   Widget _buildTextField({
@@ -310,30 +293,11 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
       obscureText: myobscureText,
       keyboardType: keyboardType,
       style: TextStyle(fontSize: myfontSize, color: Colors.black87),
-      decoration: InputDecoration(
-        hintText: myhint,
-        hintStyle: TextStyle(color: Colors.grey[600], fontSize: myfontSize),
-        prefixIcon: Icon(
-          myprefixIcon,
-          color: Colors.grey[500],
-          size: r.icon(20),
-        ),
+      decoration: authInputDecoration(
+        hint: myhint,
+        icon: myprefixIcon,
         suffixIcon: mysuffixIcon,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: r.symmetricPadding(vertical: 16, horizontal: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(r.r(12)),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(r.r(12)),
-          borderSide: BorderSide(color: Colors.grey[300]!),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(r.r(12)),
-          borderSide: const BorderSide(color: Colors.blue, width: 1.5),
-        ),
+        fontSize: myfontSize,
       ),
     );
   }
@@ -365,7 +329,7 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
           backgroundColor: Colors.white,
           side: BorderSide(color: Colors.grey[300]!),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(r.r(30)),
+            borderRadius: BorderRadius.circular(height / 2),
           ),
         ),
       ),
@@ -380,47 +344,15 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
       backgroundColor: Colors.grey[200],
       extendBodyBehindAppBar: true,
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new,
-            color: Colors.black87,
-            size: r.icon(20),
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        centerTitle: true,
-        title: ShaderMask(
-          shaderCallback: (bounds) {
-            return const LinearGradient(
-              colors: [Colors.cyan, Colors.deepPurple, Colors.pinkAccent],
-            ).createShader(bounds);
-          },
-          child: Text(
-            "NovaChat",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: r.sp(22),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
+      appBar: authAppBar(context),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final titleSize = r.sp(28);
-            final subtitleSize = r.sp(14);
             final fieldTextSize = r.sp(15);
             final buttonWidth = r.w(320);
-            final buttonHeight = r.h(50);
             final buttonTextSize = r.sp(16);
-            final socialButtonHeight = r.h(48);
-            final orTextSize = r.sp(14);
-            final bottomTextSize = r.sp(14);
+            final socialButtonHeight = r.h(50);
             final socialIconSize = r.w(24);
 
             return SingleChildScrollView(
@@ -430,25 +362,12 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                   padding: r.symmetricPadding(horizontal: 30),
                   child: Column(
                     children: [
-                      SizedBox(height: r.h(110)),
-                      Text(
-                        "Welcome Back",
-                        style: TextStyle(
-                          fontSize: titleSize,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
+                      SizedBox(height: r.h(60)),
+                      const AuthHeader(
+                        title: "Welcome back",
+                        subtitle: "Log in to keep chatting with NovaChat.",
                       ),
-                      SizedBox(height: r.h(6)),
-                      Text(
-                        "Log in to continue",
-                        style: TextStyle(
-                          fontSize: subtitleSize,
-                          color: Colors.grey[600],
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                      SizedBox(height: r.h(30)),
+                      SizedBox(height: r.h(28)),
                       if (showEmailPassError) ...[
                         Row(
                           children: [
@@ -517,7 +436,7 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                           child: const Text(
                             'Forgot Password?',
                             style: TextStyle(
-                              color: Colors.blue,
+                              color: authAccent,
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
                             ),
@@ -526,60 +445,29 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                       ),
 
                       SizedBox(height: r.h(8)),
-                      SizedBox(
-                        width: buttonWidth,
-                        height: buttonHeight,
-                        child: ElevatedButton(
-                          onPressed: isLoading ? null : _login,
-                          style: ElevatedButton.styleFrom(
-                            elevation: 3,
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(r.r(30)),
-                            ),
-                          ),
-                          child: isLoading
-                              ? const CircularProgressIndicator(
+                      GradientButton(
+                        width: r.w(220),
+                        height: r.h(46),
+                        onPressed: isLoading ? null : _login,
+                        child: isLoading
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
                                   color: Colors.white,
-                                )
-                              : Text(
-                                  "Log In",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: buttonTextSize,
-                                  ),
+                                  strokeWidth: 2.5,
                                 ),
-                        ),
-                      ),
-                      SizedBox(height: r.h(20)),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Divider(
-                              color: Colors.grey[400],
-                              thickness: 1,
-                            ),
-                          ),
-                          Padding(
-                            padding: r.symmetricPadding(horizontal: 16),
-                            child: Text(
-                              "OR",
-                              style: TextStyle(
-                                fontSize: orTextSize,
-                                color: Colors.grey[500],
-                                fontWeight: FontWeight.w500,
+                              )
+                            : Text(
+                                "Log In",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: buttonTextSize,
+                                ),
                               ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Divider(
-                              color: Colors.grey[400],
-                              thickness: 1,
-                            ),
-                          ),
-                        ],
                       ),
+                      SizedBox(height: r.h(30)),
+                      const OrDivider(),
                       SizedBox(height: r.h(20)),
                       _buildSocialButton(
                         width: buttonWidth,
@@ -609,35 +497,17 @@ class _GetStartedScreenState extends State<GetstartedScreen> {
                         onPressed: _githubLogin,
                       ),
                       SizedBox(height: r.h(30)),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            "Do not have an Account? ",
-                            style: TextStyle(
-                              fontSize: bottomTextSize,
-                              color: Colors.grey[600],
+                      AuthSwitchLink(
+                        prompt: "New here?",
+                        action: "Create an account",
+                        onTap: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SignupScreen(),
                             ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SignupScreen(),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              "Sign Up",
-                              style: TextStyle(
-                                fontSize: bottomTextSize,
-                                color: Colors.blue,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                       SizedBox(height: r.h(24)),
                     ],

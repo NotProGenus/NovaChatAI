@@ -73,6 +73,10 @@ class ApiService {
             options.headers['Authorization'] = 'Bearer $newToken';
             options.extra['retried'] = true;
 
+            if (options.data is FormData) {
+              options.data = (options.data as FormData).clone();
+            }
+
             final response = await dio.fetch(options);
 
             return handler.resolve(response);
@@ -125,10 +129,14 @@ class ApiService {
       );
 
       return newAccessToken.toString();
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 401 || status == 403) {
+        await storage.delete(key: 'access_token');
+        await storage.delete(key: 'refresh_token');
+      }
+      return null;
     } catch (e) {
-      await storage.delete(key: 'access_token');
-      await storage.delete(key: 'refresh_token');
-
       return null;
     }
   }

@@ -11,6 +11,7 @@ import '../widgets/suggestion_card.dart';
 import '../widgets/history_drawer.dart';
 import 'welcome_screen.dart';
 import '../services/auth_service.dart';
+import '../utils/app_toast.dart';
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -120,9 +121,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _documentId = null;
         });
 
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Document upload failed: $e')));
+        AppToast.error(context, e, title: 'Document upload failed');
       }
     } finally {
       if (mounted) {
@@ -172,7 +171,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           .where((m) => m.isUser)
           .isEmpty;
 
-      // Earlier messages, captured before the new one is added.
       final history = List<ChatMessage>.of(currentSession.messages);
 
       // Save user message in backend database.
@@ -245,6 +243,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
   }
 
+  void _showError(Object error, String title) {
+    if (!mounted) return;
+    AppToast.error(context, error, title: title);
+  }
+
   // CREATE NEW CHAT IN BACKEND
   Future<void> _startNewChat() async {
     try {
@@ -259,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _documentId = null;
       });
     } catch (e) {
-      // Ignore errors.
+      _showError(e, 'Could not start a new chat');
     }
   }
 
@@ -282,7 +285,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       _scrollToBottom();
     } catch (e) {
-      // Ignore errors.
+      _showError(e, 'Could not open this chat');
     }
   }
 
@@ -306,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _documentId = null;
       });
     } catch (e) {
-      // Ignore errors.
+      _showError(e, 'Could not delete this chat');
     }
   }
 
@@ -319,7 +322,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       setState(() {});
     } catch (e) {
-      // Ignore errors.
+      _showError(e, 'Could not rename this chat');
     }
   }
 
@@ -339,16 +342,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _logout() async {
     try {
       await _authService.logout();
-
-      if (!mounted) return;
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-        (route) => false,
-      );
     } catch (e) {
-      // Ignore errors.
+      debugPrint('Logout failed: $e');
+    } finally {
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+          (route) => false,
+        );
+      }
     }
   }
 
