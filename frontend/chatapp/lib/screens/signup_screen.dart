@@ -487,9 +487,7 @@ final storage = const FlutterSecureStorage();
                                 ),
                               ),
                       ),
-                      SizedBox(height: r.h(30)),
-                      const OrDivider(),
-                      SizedBox(height: r.h(20)),
+                      SizedBox(height: r.h(24)),
                       _buildSocialButton(
                         width: buttonWidth,
                         height: socialButtonHeight,
