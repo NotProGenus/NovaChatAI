@@ -623,7 +623,7 @@ class _ResumeCardState extends State<_ResumeCard> {
                   icon: _busy == _ExportFormat.pdf
                       ? spinner
                       : const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                  label: const Text('Download PDF'),
+                  label: const Text('Download'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryBlue,
                     foregroundColor: Colors.white,
