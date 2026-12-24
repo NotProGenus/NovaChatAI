@@ -47,19 +47,6 @@ class CareerResultsScreen extends StatelessWidget {
         children: [
           _AtsScoreCard(c: c, analysis: analysis),
           SizedBox(height: r.h(12)),
-          _InterviewCard(
-            c: c,
-            initialQuestions: analysis.interviewQuestions,
-            jobTitle: jobTitle,
-            resume: analysis.improvedResume,
-          ),
-          SizedBox(height: r.h(12)),
-          _ResumeCard(
-            c: c,
-            resume: analysis.improvedResume,
-            jobTitle: jobTitle,
-          ),
-          SizedBox(height: r.h(12)),
           _SearchJobsBox(
             onTap: () => Navigator.push(
               context,
@@ -68,6 +55,19 @@ class CareerResultsScreen extends StatelessWidget {
                     CareerJobsScreen(query: _jobQuery, location: location),
               ),
             ),
+          ),
+          SizedBox(height: r.h(12)),
+          _ResumeCard(
+            c: c,
+            resume: analysis.improvedResume,
+            jobTitle: jobTitle,
+          ),
+          SizedBox(height: r.h(12)),
+          _InterviewCard(
+            c: c,
+            initialQuestions: analysis.interviewQuestions,
+            jobTitle: jobTitle,
+            resume: analysis.improvedResume,
           ),
         ],
       ),
@@ -367,11 +367,17 @@ class _InterviewCardState extends State<_InterviewCard> {
   int _page = 0;
   bool _regenerating = false;
 
+  // Skeleton shown briefly the first time the card is opened.
+  bool _revealing = false;
+  bool _revealed = false;
+
+  bool get _loading => _regenerating || _revealing;
+
   CareerPalette get c => widget.c;
 
   int get _pageCount => max(1, (_questions.length / _perPage).ceil());
   bool get _onLastPage => _page >= _pageCount - 1;
-  bool get _busy => _regenerating;
+  bool get _busy => _loading;
 
   Future<List<String>> _generate(int count) {
     return _careerService.moreInterviewQuestions(
@@ -380,6 +386,20 @@ class _InterviewCardState extends State<_InterviewCard> {
       exclude: _seen,
       count: count,
     );
+  }
+
+  Future<void> _toggle() async {
+    final firstOpen = !_expanded && !_revealed;
+    setState(() {
+      _expanded = !_expanded;
+      if (firstOpen) {
+        _revealed = true;
+        _revealing = true;
+      }
+    });
+    if (!firstOpen) return;
+    await Future.delayed(const Duration(milliseconds: 900));
+    if (mounted) setState(() => _revealing = false);
   }
 
   void _next() {
@@ -427,7 +447,7 @@ class _InterviewCardState extends State<_InterviewCard> {
           ? '$count questions · page ${_page + 1} of $_pageCount'
           : '$count questions · tap to view',
       expanded: _expanded,
-      onHeaderTap: () => setState(() => _expanded = !_expanded),
+      onHeaderTap: _toggle,
       trailing: AnimatedRotation(
         turns: _expanded ? 0.5 : 0,
         duration: const Duration(milliseconds: 250),
@@ -454,9 +474,9 @@ class _InterviewCardState extends State<_InterviewCard> {
             ),
             child: KeyedSubtree(
               key: ValueKey(
-                _regenerating ? 'regenerating' : 'page-$_page-$count',
+                _loading ? 'loading' : 'page-$_page-$count',
               ),
-              child: _regenerating ? _buildPlaceholder(r) : _buildPage(r),
+              child: _loading ? _buildPlaceholder(r) : _buildPage(r),
             ),
           ),
           SizedBox(height: r.h(4)),
@@ -518,38 +538,44 @@ class _InterviewCardState extends State<_InterviewCard> {
   }
 
   Widget _buildPlaceholder(Responsive r) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            SizedBox(
-              width: r.w(16),
-              height: r.w(16),
-              child: const CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: r.w(10)),
-            Text(
-              'Writing new questions...',
-              style: TextStyle(color: c.subText, fontSize: r.sp(13)),
-            ),
-          ],
+    Widget bar({required double height, double? width, double right = 0}) {
+      return Container(
+        height: height,
+        width: width ?? double.infinity,
+        margin: EdgeInsets.only(right: right),
+        decoration: BoxDecoration(
+          color: c.fieldFill,
+          borderRadius: BorderRadius.circular(r.r(6)),
         ),
-        SizedBox(height: r.h(12)),
-        for (var i = 0; i < 4; i++)
-          Container(
-            height: r.h(14),
-            width: double.infinity,
-            margin: EdgeInsets.only(
-              bottom: r.h(12),
-              right: r.w(i.isOdd ? 60 : 0),
+      );
+    }
+
+    return _Shimmer(
+      isDark: c.isDark,
+      child: Column(
+        children: [
+          for (var i = 0; i < _perPage; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: r.h(14)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  bar(height: r.h(14), width: r.w(26)),
+                  SizedBox(width: r.w(10)),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        bar(height: r.h(12)),
+                        SizedBox(height: r.h(7)),
+                        bar(height: r.h(12), right: r.w(i.isEven ? 70 : 40)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            decoration: BoxDecoration(
-              color: c.fieldFill,
-              borderRadius: BorderRadius.circular(r.r(6)),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -573,6 +599,63 @@ class _InterviewCardState extends State<_InterviewCard> {
           icon: Icon(Icons.chevron_right_rounded, size: r.icon(24)),
         ),
       ],
+    );
+  }
+}
+
+/// Sweeps a soft highlight across [child] to show content is loading.
+class _Shimmer extends StatefulWidget {
+  final Widget child;
+  final bool isDark;
+
+  const _Shimmer({required this.child, required this.isDark});
+
+  @override
+  State<_Shimmer> createState() => _ShimmerState();
+}
+
+class _ShimmerState extends State<_Shimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.isDark
+        ? const Color(0xFF363636)
+        : const Color(0xFFE9ECF2);
+    final highlight = widget.isDark
+        ? const Color(0xFF4A4A4A)
+        : const Color(0xFFF8F9FC);
+
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _controller.value * 2 - 0.5;
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [base, highlight, base],
+            stops: [
+              (t - 0.3).clamp(0.0, 1.0),
+              t.clamp(0.0, 1.0),
+              (t + 0.3).clamp(0.0, 1.0),
+            ],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
     );
   }
 }

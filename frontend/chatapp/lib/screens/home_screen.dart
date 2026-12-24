@@ -45,9 +45,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // Message shown instantly while it is being saved to the backend.
   String? _pendingUserText;
 
-  // Suggestion card currently being sent from the welcome view.
-  int? _loadingSuggestion;
-
   // Label for a chat-level action in progress (new / open / delete).
   // While set, the chat area shows a loading overlay and input is locked.
   String? _busyLabel;
@@ -160,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   // SEND MESSAGE
-  Future<void> _sendMessage(String text, {int? suggestionIndex}) async {
+  Future<void> _sendMessage(String text, {bool fromSuggestion = false}) async {
     final message = text.trim();
 
     // Prevent sending while sessions load, a chat action runs, or a
@@ -171,20 +168,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     if (message.isEmpty || _isTyping) return;
 
-    final fromSuggestion = suggestionIndex != null;
     var saved = false;
 
     setState(() {
       _messageController.clear();
       _isTyping = true;
-      if (fromSuggestion) {
-        _loadingSuggestion = suggestionIndex;
-      } else {
-        _pendingUserText = message;
-      }
+      // Show the message right away so the chat view opens immediately,
+      // with the typing indicator as the loader.
+      _pendingUserText = message;
     });
 
-    if (!fromSuggestion) _scrollToBottom();
+    _scrollToBottom();
 
     try {
       // Create a backend session if none is active.
@@ -211,7 +205,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       if (mounted) {
         setState(() {
           _pendingUserText = null;
-          _loadingSuggestion = null;
         });
         _scrollToBottom();
       }
@@ -280,7 +273,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       setState(() {
         _isTyping = false;
         _pendingUserText = null;
-        _loadingSuggestion = null;
 
         // Give the text back so the user can retry.
         if (!saved && !fromSuggestion && _messageController.text.isEmpty) {
@@ -408,9 +400,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _scrollToBottom() {
     Future.delayed(const Duration(milliseconds: 100), () {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
+      if (!mounted) return;
+      // During the chat view's fade transition the old and new lists can
+      // both be attached, so scroll each one instead of using `.position`.
+      for (final position in _scrollController.positions.toList()) {
+        position.animateTo(
+          position.maxScrollExtent,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
@@ -492,10 +487,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
             SizedBox(height: r.h(36)),
             SuggestionGrid(
-              loadingIndex: _loadingSuggestion,
               disabled: _isTyping || _isUploadingDocument,
-              onSuggestionTap: (index, message) =>
-                  _sendMessage(message, suggestionIndex: index),
+              onSuggestionTap: (_, message) =>
+                  _sendMessage(message, fromSuggestion: true),
             ),
           ],
         ),

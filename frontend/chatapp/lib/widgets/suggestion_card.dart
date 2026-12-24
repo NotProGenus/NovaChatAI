@@ -7,7 +7,6 @@ class SuggestionCard extends StatefulWidget {
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final bool isLoading;
   final bool isDisabled;
 
   const SuggestionCard({
@@ -16,7 +15,6 @@ class SuggestionCard extends StatefulWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.isLoading = false,
     this.isDisabled = false,
   });
 
@@ -27,7 +25,7 @@ class SuggestionCard extends StatefulWidget {
 class _SuggestionCardState extends State<SuggestionCard> {
   bool _pressed = false;
 
-  bool get _interactive => !widget.isDisabled && !widget.isLoading;
+  bool get _interactive => !widget.isDisabled;
 
   void _setPressed(bool value) {
     if (_pressed != value) setState(() => _pressed = value);
@@ -47,11 +45,11 @@ class _SuggestionCardState extends State<SuggestionCard> {
       onTapCancel: () => _setPressed(false),
       onTap: _interactive ? widget.onTap : null,
       child: AnimatedScale(
-        scale: _pressed || widget.isLoading ? 0.96 : 1.0,
+        scale: _pressed ? 0.96 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         child: AnimatedOpacity(
-          opacity: widget.isDisabled && !widget.isLoading ? 0.5 : 1.0,
+          opacity: widget.isDisabled ? 0.5 : 1.0,
           duration: const Duration(milliseconds: 200),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
@@ -62,10 +60,7 @@ class _SuggestionCardState extends State<SuggestionCard> {
                   : AppColors.suggestionCardLight,
               borderRadius: BorderRadius.circular(r.r(16)),
               border: Border.all(
-                color: widget.isLoading
-                    ? AppColors.primaryBlue
-                    : (isDark ? AppColors.darkDivider : Colors.grey[200]!),
-                width: widget.isLoading ? 1.5 : 1,
+                color: isDark ? AppColors.darkDivider : Colors.grey[200]!,
               ),
               boxShadow: [
                 BoxShadow(
@@ -87,26 +82,10 @@ class _SuggestionCardState extends State<SuggestionCard> {
                         : AppColors.suggestionIconBg,
                     borderRadius: BorderRadius.circular(r.r(10)),
                   ),
-                  child: SizedBox(
-                    width: r.icon(22),
-                    height: r.icon(22),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: widget.isLoading
-                          ? const Padding(
-                              key: ValueKey('loading'),
-                              padding: EdgeInsets.all(2),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                              ),
-                            )
-                          : Icon(
-                              icon,
-                              key: const ValueKey('icon'),
-                              color: AppColors.primaryBlue,
-                              size: r.icon(22),
-                            ),
-                    ),
+                  child: Icon(
+                    icon,
+                    color: AppColors.primaryBlue,
+                    size: r.icon(22),
                   ),
                 ),
                 SizedBox(height: r.h(10)),
@@ -140,16 +119,12 @@ class _SuggestionCardState extends State<SuggestionCard> {
 class SuggestionGrid extends StatelessWidget {
   final void Function(int index, String message) onSuggestionTap;
 
-  /// Index of the card whose request is in flight, if any.
-  final int? loadingIndex;
-
   /// Locks all cards (e.g. while another request is running).
   final bool disabled;
 
   const SuggestionGrid({
     super.key,
     required this.onSuggestionTap,
-    this.loadingIndex,
     this.disabled = false,
   });
 
@@ -205,9 +180,7 @@ class SuggestionGrid extends StatelessWidget {
             icon: item['icon'] as IconData,
             title: item['title'] as String,
             subtitle: item['subtitle'] as String,
-            isLoading: loadingIndex == index,
-            isDisabled:
-                disabled || (loadingIndex != null && loadingIndex != index),
+            isDisabled: disabled,
             onTap: () => onSuggestionTap(index, item['message'] as String),
           );
         },
