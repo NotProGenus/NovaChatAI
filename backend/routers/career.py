@@ -9,12 +9,19 @@ from fastapi.concurrency import run_in_threadpool
 from rag.loaders import load_document
 from schemas.career import (
     CareerAnalysis,
+    InterviewQuestions,
+    InterviewQuestionsRequest,
     JobSearchRequest,
     JobSearchResponse,
     ResumeExportRequest,
 )
 from security.auth import get_current_user
-from services.career import analyze_resume, build_search_links, search_jobs
+from services.career import (
+    analyze_resume,
+    build_search_links,
+    generate_interview_questions,
+    search_jobs,
+)
 from services.resume_export import markdown_to_docx, markdown_to_pdf
 
 logger = logging.getLogger(__name__)
@@ -68,6 +75,30 @@ async def analyze(
 
     finally:
         await file.close()
+
+
+@router.post("/interview-questions", response_model=InterviewQuestions)
+async def interview_questions(
+    data: InterviewQuestionsRequest,
+    current_user=Depends(get_current_user)
+):
+    """A new batch of interview questions that skips the ones already shown."""
+    try:
+        questions = await run_in_threadpool(
+            generate_interview_questions,
+            data.job_title.strip(),
+            data.resume,
+            data.exclude,
+            data.count,
+        )
+    except Exception:
+        logger.exception("INTERVIEW QUESTIONS FAILED")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not create new questions. Please try again."
+        )
+
+    return {"questions": questions}
 
 
 EXPORT_TYPES = {

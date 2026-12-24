@@ -27,7 +27,7 @@ class CareerAnalysis(BaseModel):
     )
     interview_questions: list[str] = Field(
         default_factory=list,
-        description="6 to 8 interview questions likely for this role and this resume."
+        description="10 to 12 interview questions likely for this role and this resume."
     )
     improved_resume: str = Field(
         ..., description="The full resume rewritten for the target role, in Markdown."
@@ -49,7 +49,7 @@ class JobSearchRequest(BaseModel):
     query: str = Field(..., min_length=2, max_length=120)
     location: str | None = Field(default=None, max_length=80)
     cursor: str | None = Field(
-        default=None, max_length=4000,
+        default=None, max_length=8000,
         description="next_cursor from the previous response, to load more jobs."
     )
 
@@ -84,3 +84,23 @@ class JobSearchResponse(BaseModel):
         ..., description="False when no job API key is set and only search links are returned."
     )
     next_cursor: str | None = None
+
+
+class InterviewQuestionsRequest(BaseModel):
+
+    job_title: str = Field(..., min_length=2, max_length=120)
+    resume: str = Field(..., min_length=20, max_length=60000)
+    exclude: list[str] = Field(
+        default_factory=list, max_length=200,
+        description="Questions already shown, so the new batch does not repeat them."
+    )
+    count: int = Field(default=5, ge=1, le=12)
+
+
+class InterviewQuestions(BaseModel):
+    """What Gemini returns for a batch of questions. Also the response."""
+
+    questions: list[str] = Field(
+        default_factory=list,
+        description="New interview questions for this candidate and role."
+    )
