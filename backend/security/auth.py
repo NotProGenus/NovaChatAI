@@ -20,7 +20,6 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7
 security = HTTPBearer()
 
 
-# ACCESS TOKEN GENERATION
 def create_access_token(data: dict):
 
     to_encode = data.copy()
@@ -43,7 +42,6 @@ def create_access_token(data: dict):
     return encoded_jwt
 
 
-# REFRESH TOKEN GENERATION
 def create_refresh_token(data: dict):
 
     to_encode = data.copy()
@@ -66,7 +64,6 @@ def create_refresh_token(data: dict):
     return encoded_jwt
 
 
-# ACCESS TOKEN VERIFICATION
 def verify_token(token: str):
 
     try:
@@ -99,7 +96,6 @@ def verify_token(token: str):
         )
 
 
-# REFRESH TOKEN VERIFICATION
 def verify_refresh_token(token: str):
 
     try:
@@ -132,7 +128,6 @@ def verify_refresh_token(token: str):
         )
 
 
-# CURRENT USER
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)

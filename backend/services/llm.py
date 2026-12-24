@@ -5,7 +5,6 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 NO_ANSWER = "I couldn't find an answer in your documents."
 
-# Limits for the chat history sent to the model
 MAX_HISTORY_MESSAGES = 6
 MAX_HISTORY_CHARS = 2000
 
@@ -73,7 +72,6 @@ def rewrite_question(question: str, history: list[dict] | None) -> str:
     try:
         rewritten = _reply_text(_create_llm().invoke(messages))
     except Exception:
-        # Fall back to the original question if the rewrite fails
         return question.strip()
 
     return rewritten or question.strip()

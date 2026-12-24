@@ -15,7 +15,6 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# Resumes longer than this are cut before being sent to the model
 MAX_RESUME_CHARS = 20000
 
 JSEARCH_URL = "https://jsearch.p.rapidapi.com/search-v2"
@@ -115,7 +114,6 @@ def generate_interview_questions(
     exclude: list[str],
     count: int = 5,
 ) -> list[str]:
-    """A fresh batch of interview questions, different from the ones shown."""
     focus = random.choice(QUESTION_FOCUSES)
 
     messages = [
@@ -148,8 +146,6 @@ def generate_interview_questions(
 
     return fresh[:count]
 
-
-# ---------- Job matches ----------
 
 def build_search_links(query: str, location: str | None) -> list[JobSearchLink]:
     """Search pages on the big job boards. These need no API key."""
@@ -216,11 +212,7 @@ def _to_listing(job: dict) -> JobListing | None:
 
 
 def _raw_jobs(body: dict) -> list:
-    """Job dicts from a JSearch response.
-
-    search-v2 returns {"data": {"jobs": [...], "cursor": "..."}}; the old API
-    a bare list under "data".
-    """
+    """search-v2 nests jobs under data.jobs; the old API used a bare list."""
     data = body.get("data") or {}
     if isinstance(data, list):
         return data
@@ -228,10 +220,7 @@ def _raw_jobs(body: dict) -> list:
 
 
 def _search_stages(query: str, location: str | None) -> list[tuple[str, str]]:
-    """Searches tried one after another, (query, date_posted), from the most
-    specific to the broadest. A narrow search like 'Flutter Developer in Delhi'
-    can have only a handful of recent postings, so when one runs out the next,
-    wider one takes over and the user keeps getting new openings."""
+    """Narrow searches can have only a few postings, so widen step by step."""
     recent = os.getenv("JSEARCH_DATE_POSTED", "month")
 
     if not location:
@@ -240,7 +229,6 @@ def _search_stages(query: str, location: str | None) -> list[tuple[str, str]]:
     return [
         (f"{query} in {location}", recent),
         (f"{query} in {location}", "all"),
-        # Whole country (the country param already limits it)
         (query, recent),
     ]
 
@@ -266,12 +254,9 @@ async def search_jobs(
     location: str | None = None,
     cursor: str | None = None
 ) -> tuple[list[JobListing], str | None] | None:
-    """Live openings from JSearch (Google for Jobs: LinkedIn, Indeed, Naukri...).
+    """Returns (jobs, next_cursor), or None when JSEARCH_API_KEY is not set.
 
-    Returns (jobs, next_cursor), or None when JSEARCH_API_KEY is not set.
-    The cursor is our own: it records which search stage comes next and
-    that search's page cursor. Each request costs one API credit, plus one
-    more for every stage that turns out to be empty.
+    The cursor encodes the search stage and that stage's JSearch cursor.
     """
     api_key = os.getenv("JSEARCH_API_KEY")
 
@@ -334,7 +319,6 @@ async def search_jobs(
             if listings or next_cursor is None:
                 return listings, next_cursor
 
-            # This stage had nothing: go straight on to the next one
             stage, page_cursor = _decode_cursor(next_cursor)
 
     return [], None

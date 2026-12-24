@@ -98,8 +98,6 @@ class InterviewQuestionsRequest(BaseModel):
 
 
 class InterviewQuestions(BaseModel):
-    """What Gemini returns for a batch of questions. Also the response."""
-
     questions: list[str] = Field(
         default_factory=list,
         description="New interview questions for this candidate and role."

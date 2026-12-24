@@ -8,7 +8,6 @@ else:
     from ..vector_db.croma import open_collection
 
 
-
 class Retriever:
     def __init__(
         self,
@@ -38,7 +37,6 @@ class Retriever:
             include=[]
         )
 
-        # Skip if the document is already indexed
         if set(existing["ids"]) == set(ids):
             return
 
@@ -48,10 +46,8 @@ class Retriever:
 
         texts = [chunk.page_content for chunk in chunks]
 
-        # Step 1: Generate embeddings
         vectors = self.embeddings.embed_documents(texts)
 
-        # Step 2: Store vectors in ChromaDB
         self.collection.upsert(
             ids=ids,
             embeddings=vectors,

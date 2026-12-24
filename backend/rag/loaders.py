@@ -20,14 +20,12 @@ from pypdf.errors import PdfReadError
 load_dotenv()
 
 
-# Tesseract executable path
 tesseract_path = os.getenv("TESSERACT_PATH")
 
 if tesseract_path:
     pytesseract.pytesseract.tesseract_cmd = tesseract_path
 
 
-# Poppler bin folder path
 POPPLER_PATH = os.getenv("POPPLER_PATH") or None
 
 
@@ -80,7 +78,6 @@ def ocr_pdf_page(data: bytes, page_number: int) -> str:
     images = []
 
     try:
-        # Convert PDF page into grayscale image
         images = convert_from_bytes(
             data,
             first_page=page_number,
@@ -93,7 +90,6 @@ def ocr_pdf_page(data: bytes, page_number: int) -> str:
         if not images:
             return ""
 
-        # Optimized Tesseract OCR
         return pytesseract.image_to_string(
             images[0],
             lang="eng",
@@ -107,7 +103,6 @@ def ocr_pdf_page(data: bytes, page_number: int) -> str:
         ) from exc
 
     finally:
-        # Release image memory after OCR
         for image in images:
             image.close()
 
@@ -125,7 +120,6 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
         with pdfplumber.open(BytesIO(data)) as pdf:
             for page_number, page in enumerate(pdf.pages, 1):
 
-                # Step 1: Extract tables as Markdown, then the text outside them
                 tables = []
                 text_area = page
 
@@ -140,11 +134,9 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
 
                 text = text_area.extract_text() or ""
 
-                # Step 2: OCR if the page has no extractable text
                 if not text.strip() and not tables:
                     text = ocr_pdf_page(data, page_number)
 
-                # Step 3: Store page text and each table separately
                 metadata = {"source": source, "page": page_number}
 
                 if text.strip():
@@ -163,7 +155,6 @@ def extract_pdf_pages(data: bytes, source: str) -> list[Document]:
                         )
                     )
 
-                # Release cached page objects
                 page.close()
 
         return documents

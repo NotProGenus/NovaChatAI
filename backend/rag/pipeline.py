@@ -54,17 +54,14 @@ class RAGPipeline:
         history: list[dict] | None = None
     ) -> dict:
 
-        # Step 1: Make follow-up questions searchable on their own
         search_query = rewrite_question(question, history)
 
-        # Step 2: Retrieve relevant passages
         passages = self.retriever.search(
             search_query,
             k,
             document_id
         )
 
-        # Step 3: Generate answer using Gemini
         result = generate_answer(question, passages, history)
 
         return result
