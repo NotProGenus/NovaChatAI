@@ -1,0 +1,10 @@
+# Local virtualenv (Windows binaries, useless in the Linux image)
+venv/
+.venv/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Local vector store data
+chroma_db/

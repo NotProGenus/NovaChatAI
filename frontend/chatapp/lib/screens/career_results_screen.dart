@@ -1,9 +1,27 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import '../models/career_model.dart';
+import '../services/career_service.dart';
+import '../utils/app_toast.dart';
 import '../utils/constants.dart';
 import '../utils/responsive.dart';
+import 'career_jobs_screen.dart';
 
 class CareerResultsScreen extends StatelessWidget {
-  const CareerResultsScreen({super.key});
+  final CareerAnalysis analysis;
+  final String jobTitle;
+  final String location;
+
+  const CareerResultsScreen({
+    super.key,
+    required this.analysis,
+    required this.jobTitle,
+    this.location = '',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -22,13 +40,29 @@ class CareerResultsScreen extends StatelessWidget {
       body: ListView(
         padding: r.padding(left: 16, top: 8, right: 16, bottom: 32),
         children: [
-          _AtsScoreCard(c: c, score: 72),
+          _AtsScoreCard(c: c, analysis: analysis),
           SizedBox(height: r.h(12)),
-          _InterviewCard(c: c),
+          _InterviewCard(c: c, questions: analysis.interviewQuestions),
           SizedBox(height: r.h(12)),
-          _ResumeCard(c: c),
+          _ResumeCard(
+            c: c,
+            resume: analysis.improvedResume,
+            jobTitle: jobTitle,
+          ),
           SizedBox(height: r.h(12)),
-          const _SearchJobsBox(),
+          _SearchJobsBox(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CareerJobsScreen(
+                  query: analysis.jobSearchQuery.trim().isEmpty
+                      ? jobTitle
+                      : analysis.jobSearchQuery.trim(),
+                  location: location,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -113,9 +147,11 @@ class _ResultCard extends StatelessWidget {
 
 class _AtsScoreCard extends StatelessWidget {
   final CareerPalette c;
-  final int score;
+  final CareerAnalysis analysis;
 
-  const _AtsScoreCard({required this.c, required this.score});
+  const _AtsScoreCard({required this.c, required this.analysis});
+
+  int get score => analysis.atsScore;
 
   Color get _scoreColor {
     if (score >= 80) return Colors.green;
@@ -126,75 +162,117 @@ class _AtsScoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = Responsive.of(context);
-    const tips = [
-      'Add more keywords from the job description',
-      'Quantify results in your experience section',
-      'Keep formatting simple: no tables or images',
-    ];
+    final tips = analysis.tips;
 
     return _ResultCard(
       c: c,
       icon: Icons.analytics_outlined,
       title: 'ATS Score',
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: r.w(80),
-            height: r.w(80),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CircularProgressIndicator(
-                  value: score / 100,
-                  strokeWidth: 7,
-                  backgroundColor: c.border,
-                  color: _scoreColor,
-                ),
-                Center(
-                  child: Text(
-                    '$score',
-                    style: TextStyle(
-                      color: c.text,
-                      fontSize: r.sp(24),
-                      fontWeight: FontWeight.w700,
+          Row(
+            children: [
+              SizedBox(
+                width: r.w(80),
+                height: r.w(80),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: score / 100,
+                      strokeWidth: 7,
+                      backgroundColor: c.border,
+                      color: _scoreColor,
                     ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: r.w(16)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final tip in tips)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: r.h(6)),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline_rounded,
-                          size: r.icon(14),
-                          color: AppColors.primaryBlue,
+                    Center(
+                      child: Text(
+                        '$score',
+                        style: TextStyle(
+                          color: c.text,
+                          fontSize: r.sp(24),
+                          fontWeight: FontWeight.w700,
                         ),
-                        SizedBox(width: r.w(6)),
-                        Expanded(
-                          child: Text(
-                            tip,
-                            style: TextStyle(
-                              color: c.subText,
-                              fontSize: r.sp(12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: r.w(16)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final tip in tips)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: r.h(6)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: r.icon(14),
+                              color: AppColors.primaryBlue,
                             ),
-                          ),
+                            SizedBox(width: r.w(6)),
+                            Expanded(
+                              child: Text(
+                                tip,
+                                style: TextStyle(
+                                  color: c.subText,
+                                  fontSize: r.sp(12),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (analysis.atsSummary.isNotEmpty) ...[
+            SizedBox(height: r.h(12)),
+            Text(
+              analysis.atsSummary,
+              style: TextStyle(color: c.text, fontSize: r.sp(13), height: 1.35),
+            ),
+          ],
+          if (analysis.missingKeywords.isNotEmpty) ...[
+            SizedBox(height: r.h(12)),
+            Text(
+              'Missing keywords',
+              style: TextStyle(
+                color: c.text,
+                fontSize: r.sp(13),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(height: r.h(8)),
+            Wrap(
+              spacing: r.w(6),
+              runSpacing: r.h(6),
+              children: [
+                for (final keyword in analysis.missingKeywords)
+                  Container(
+                    padding: r.symmetricPadding(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(r.r(20)),
+                    ),
+                    child: Text(
+                      keyword,
+                      style: TextStyle(
+                        color: Colors.orange.shade800,
+                        fontSize: r.sp(12),
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
               ],
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -203,19 +281,13 @@ class _AtsScoreCard extends StatelessWidget {
 
 class _InterviewCard extends StatelessWidget {
   final CareerPalette c;
+  final List<String> questions;
 
-  const _InterviewCard({required this.c});
+  const _InterviewCard({required this.c, required this.questions});
 
   @override
   Widget build(BuildContext context) {
     final r = Responsive.of(context);
-    final questions = [
-      'Tell me about yourself and why you chose this field.',
-      'Walk me through a project on your resume you are most proud of.',
-      'What is a difficult problem you solved recently, and how?',
-      'Where do you see yourself in three years?',
-      'Why should we hire you for this role?',
-    ];
 
     return _ResultCard(
       c: c,
@@ -253,10 +325,247 @@ class _InterviewCard extends StatelessWidget {
   }
 }
 
-class _ResumeCard extends StatelessWidget {
-  final CareerPalette c;
+enum _ExportFormat {
+  pdf('pdf', 'PDF', 'Best for applying to jobs', Icons.picture_as_pdf_rounded),
+  docx(
+    'docx',
+    'Word (.docx)',
+    'Edit it further in Word or Google Docs',
+    Icons.article_outlined,
+  ),
+  md(
+    'md',
+    'Markdown (.md)',
+    'Plain text with simple formatting',
+    Icons.code_rounded,
+  );
 
-  const _ResumeCard({required this.c});
+  final String ext;
+  final String label;
+  final String subtitle;
+  final IconData icon;
+
+  const _ExportFormat(this.ext, this.label, this.subtitle, this.icon);
+
+  String get mimeType => switch (this) {
+    pdf => 'application/pdf',
+    docx =>
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    md => 'text/markdown',
+  };
+}
+
+class _ResumeCard extends StatefulWidget {
+  final CareerPalette c;
+  final String resume;
+  final String jobTitle;
+
+  const _ResumeCard({
+    required this.c,
+    required this.resume,
+    required this.jobTitle,
+  });
+
+  @override
+  State<_ResumeCard> createState() => _ResumeCardState();
+}
+
+class _ResumeCardState extends State<_ResumeCard> {
+  final _careerService = CareerService();
+  _ExportFormat? _busy;
+
+  CareerPalette get c => widget.c;
+  String get resume => widget.resume;
+
+  String get _baseName {
+    final slug = widget.jobTitle
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return 'resume_${slug.isEmpty ? 'improved' : slug}';
+  }
+
+  void _view(BuildContext context) {
+    final r = Responsive.of(context);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r.r(20))),
+      ),
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        builder: (context, scrollController) => ListView(
+          controller: scrollController,
+          padding: r.padding(left: 20, top: 12, right: 20, bottom: 32),
+          children: [
+            Center(
+              child: Container(
+                width: r.w(40),
+                height: 4,
+                margin: EdgeInsets.only(bottom: r.h(16)),
+                decoration: BoxDecoration(
+                  color: c.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            MarkdownBody(
+              data: resume,
+              selectable: true,
+              styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+                  .copyWith(
+                    p: TextStyle(color: c.text, fontSize: r.sp(13.5)),
+                    listBullet: TextStyle(color: c.text, fontSize: r.sp(13.5)),
+                    h1: TextStyle(
+                      color: c.text,
+                      fontSize: r.sp(22),
+                      fontWeight: FontWeight.w700,
+                    ),
+                    h2: TextStyle(
+                      color: AppColors.primaryBlue,
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _export(_ExportFormat format) async {
+    if (_busy != null) return;
+    setState(() => _busy = format);
+
+    final fileName = '$_baseName.${format.ext}';
+
+    try {
+      final bytes = format == _ExportFormat.md
+          ? Uint8List.fromList(utf8.encode(resume))
+          : await _careerService.exportResume(
+              markdown: resume,
+              format: format.ext,
+              title: 'Resume - ${widget.jobTitle}',
+            );
+
+      final saved = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: format.mimeType,
+        dialogTitle: 'Save improved resume',
+      );
+      if (!mounted || saved == null) return;
+      AppToast.show(
+        context,
+        'Saved as $fileName',
+        type: ToastType.success,
+        title: 'Resume downloaded',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.error(context, e, title: 'Could not save the resume');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: resume));
+    if (!mounted) return;
+    AppToast.show(
+      context,
+      'Paste it anywhere you like.',
+      type: ToastType.success,
+      title: 'Resume copied',
+    );
+  }
+
+  void _showExportOptions() {
+    final r = Responsive.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: c.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(r.r(20))),
+      ),
+      builder: (sheetContext) {
+        Widget option({
+          required IconData icon,
+          required String title,
+          required String subtitle,
+          required VoidCallback onTap,
+        }) {
+          return ListTile(
+            leading: Container(
+              padding: EdgeInsets.all(r.w(8)),
+              decoration: BoxDecoration(
+                color: c.iconBg,
+                borderRadius: BorderRadius.circular(r.r(10)),
+              ),
+              child: Icon(icon, color: AppColors.primaryBlue, size: r.icon(20)),
+            ),
+            title: Text(
+              title,
+              style: TextStyle(
+                color: c.text,
+                fontSize: r.sp(14.5),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              subtitle,
+              style: TextStyle(color: c.subText, fontSize: r.sp(12)),
+            ),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              onTap();
+            },
+          );
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: r.padding(top: 12, bottom: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: r.padding(left: 20, bottom: 8),
+                  child: Text(
+                    'Export resume',
+                    style: TextStyle(
+                      color: c.text,
+                      fontSize: r.sp(16),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                for (final format in _ExportFormat.values)
+                  option(
+                    icon: format.icon,
+                    title: format.label,
+                    subtitle: format.subtitle,
+                    onTap: () => _export(format),
+                  ),
+                option(
+                  icon: Icons.copy_rounded,
+                  title: 'Copy text',
+                  subtitle: 'Paste it into any resume builder',
+                  onTap: _copy,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -264,12 +573,24 @@ class _ResumeCard extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(r.r(10)),
     );
+    final disabled = resume.isEmpty || _busy != null;
+    final spinner = SizedBox(
+      width: 16,
+      height: 16,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: _busy == _ExportFormat.pdf
+            ? Colors.white
+            : AppColors.primaryBlue,
+      ),
+    );
+
     return _ResultCard(
       c: c,
       icon: Icons.description_outlined,
       title: 'Improved Resume',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'A version of your resume rewritten for your target job.',
@@ -280,7 +601,7 @@ class _ResumeCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: resume.isEmpty ? null : () => _view(context),
                   icon: const Icon(Icons.visibility_outlined, size: 18),
                   label: const Text('View'),
                   style: OutlinedButton.styleFrom(
@@ -293,9 +614,11 @@ class _ResumeCard extends StatelessWidget {
               SizedBox(width: r.w(10)),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: const Text('Download'),
+                  onPressed: disabled ? null : () => _export(_ExportFormat.pdf),
+                  icon: _busy == _ExportFormat.pdf
+                      ? spinner
+                      : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                  label: const Text('Download PDF'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryBlue,
                     foregroundColor: Colors.white,
@@ -305,6 +628,18 @@ class _ResumeCard extends StatelessWidget {
               ),
             ],
           ),
+          SizedBox(height: r.h(8)),
+          TextButton.icon(
+            onPressed: disabled ? null : _showExportOptions,
+            icon: _busy != null && _busy != _ExportFormat.pdf
+                ? spinner
+                : const Icon(Icons.ios_share_rounded, size: 18),
+            label: const Text('Export as Word, Markdown or text'),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primaryBlue,
+              shape: shape,
+            ),
+          ),
         ],
       ),
     );
@@ -312,7 +647,9 @@ class _ResumeCard extends StatelessWidget {
 }
 
 class _SearchJobsBox extends StatelessWidget {
-  const _SearchJobsBox();
+  final VoidCallback onTap;
+
+  const _SearchJobsBox({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -338,7 +675,7 @@ class _SearchJobsBox extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: radius,
-          onTap: () {},
+          onTap: onTap,
           child: Padding(
             padding: r.symmetricPadding(horizontal: 16, vertical: 16),
             child: Row(
