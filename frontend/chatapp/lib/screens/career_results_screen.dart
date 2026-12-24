@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/career_model.dart';
 import '../services/career_service.dart';
 import '../utils/app_toast.dart';
@@ -438,37 +438,42 @@ class _ResumeCardState extends State<_ResumeCard> {
     );
   }
 
-  Future<void> _export(_ExportFormat format) async {
+  Future<Uint8List> _bytesFor(_ExportFormat format) async {
+    if (format == _ExportFormat.md) {
+      return Uint8List.fromList(utf8.encode(resume));
+    }
+    return _careerService.exportResume(
+      markdown: resume,
+      format: format.ext,
+      title: 'Resume - ${widget.jobTitle}',
+    );
+  }
+
+  // Share sheet: "Save to Drive", Gmail, WhatsApp and so on. Google Drive
+  // often refuses new files from the "Save to" screen, but accepts them here.
+  Future<void> _share(_ExportFormat format) async {
     if (_busy != null) return;
     setState(() => _busy = format);
 
     final fileName = '$_baseName.${format.ext}';
 
     try {
-      final bytes = format == _ExportFormat.md
-          ? Uint8List.fromList(utf8.encode(resume))
-          : await _careerService.exportResume(
-              markdown: resume,
-              format: format.ext,
-              title: 'Resume - ${widget.jobTitle}',
-            );
-
-      final saved = await FilePicker.saveFile(
-        fileName: fileName,
-        bytes: bytes,
-        mimeType: format.mimeType,
-        dialogTitle: 'Save improved resume',
-      );
-      if (!mounted || saved == null) return;
-      AppToast.show(
-        context,
-        'Saved as $fileName',
-        type: ToastType.success,
-        title: 'Resume downloaded',
+      final bytes = await _bytesFor(format);
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: format.mimeType)],
+          fileNameOverrides: [fileName],
+          subject: 'Resume - ${widget.jobTitle}',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      AppToast.error(context, e, title: 'Could not save the resume');
+      AppToast.error(context, e, title: 'Could not share the resume');
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -551,7 +556,7 @@ class _ResumeCardState extends State<_ResumeCard> {
                     icon: format.icon,
                     title: format.label,
                     subtitle: format.subtitle,
-                    onTap: () => _export(format),
+                    onTap: () => _share(format),
                   ),
                 option(
                   icon: Icons.copy_rounded,
@@ -614,7 +619,7 @@ class _ResumeCardState extends State<_ResumeCard> {
               SizedBox(width: r.w(10)),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: disabled ? null : () => _export(_ExportFormat.pdf),
+                  onPressed: disabled ? null : () => _share(_ExportFormat.pdf),
                   icon: _busy == _ExportFormat.pdf
                       ? spinner
                       : const Icon(Icons.picture_as_pdf_rounded, size: 18),
