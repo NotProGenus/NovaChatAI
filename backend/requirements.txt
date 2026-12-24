@@ -22,5 +22,5 @@ Pillow
 pdf2image
 aiosmtplib
 psycopg2-binary
-fpdf2
-python-docx
+markdown-pdf
+pypandoc-binary
