@@ -1,0 +1,7 @@
+# Railway deploy settings for the backend service (root directory: /backend)
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+# Only rebuild when the backend changes; Flutter app commits are skipped
+watchPatterns = ["/backend/**"]
