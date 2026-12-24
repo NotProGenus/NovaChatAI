@@ -16,6 +16,12 @@ class HistoryDrawer extends StatelessWidget {
   final void Function(bool value) onDarkModeToggle;
   final String? currentSessionId;
 
+  /// Session currently being deleted; its tile shows a spinner.
+  final String? deletingSessionId;
+
+  /// True while a chat action runs; drawer actions are locked.
+  final bool isBusy;
+
   const HistoryDrawer({
     super.key,
     required this.chatService,
@@ -27,6 +33,8 @@ class HistoryDrawer extends StatelessWidget {
     required this.isDarkMode,
     required this.onDarkModeToggle,
     this.currentSessionId,
+    this.deletingSessionId,
+    this.isBusy = false,
   });
 
   @override
@@ -84,6 +92,7 @@ class HistoryDrawer extends StatelessWidget {
                       label: 'New',
                       highlighted: true,
                       isDark: isDark,
+                      enabled: !isBusy,
                       onTap: () {
                         Navigator.pop(context);
                         onNewChat();
@@ -164,6 +173,8 @@ class HistoryDrawer extends StatelessWidget {
                           session: session,
                           isActive: isActive,
                           isDark: isDark,
+                          isDeleting: session.id == deletingSessionId,
+                          enabled: !isBusy,
                           onTap: () {
                             Navigator.pop(context);
                             onSessionTap(session.id);
@@ -237,6 +248,7 @@ class _ActionBox extends StatelessWidget {
   final bool highlighted;
   final bool isDark;
   final VoidCallback onTap;
+  final bool enabled;
 
   const _ActionBox({
     required this.icon,
@@ -244,6 +256,7 @@ class _ActionBox extends StatelessWidget {
     required this.isDark,
     required this.onTap,
     this.highlighted = false,
+    this.enabled = true,
   });
 
   @override
@@ -254,64 +267,70 @@ class _ActionBox extends StatelessWidget {
         ? Colors.white
         : (isDark ? AppColors.darkText : AppColors.lightText);
 
-    return Container(
-      width: r.w(150),
-      height: r.h(40),
-      decoration: BoxDecoration(
-        gradient: highlighted
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.primaryBlue, AppColors.gradientPurple],
-              )
-            : null,
-        color: highlighted
-            ? null
-            : (isDark ? AppColors.darkCard : AppColors.lightSurface),
-        borderRadius: radius,
-        border: highlighted
-            ? null
-            : Border.all(
-                color: isDark ? AppColors.darkDivider : const Color(0xFFE3E3E3),
-              ),
-        boxShadow: highlighted
-            ? [
-                BoxShadow(
-                  color: AppColors.gradientPurple.withValues(alpha: 0.25),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return AnimatedOpacity(
+      opacity: enabled ? 1 : 0.5,
+      duration: const Duration(milliseconds: 200),
+      child: Container(
+        width: r.w(150),
+        height: r.h(40),
+        decoration: BoxDecoration(
+          gradient: highlighted
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.primaryBlue, AppColors.gradientPurple],
+                )
+              : null,
+          color: highlighted
+              ? null
+              : (isDark ? AppColors.darkCard : AppColors.lightSurface),
           borderRadius: radius,
-          onTap: onTap,
-          child: Padding(
-            padding: r.symmetricPadding(horizontal: 12),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: r.icon(20),
-                  color: highlighted ? Colors.white : AppColors.primaryBlue,
+          border: highlighted
+              ? null
+              : Border.all(
+                  color: isDark
+                      ? AppColors.darkDivider
+                      : const Color(0xFFE3E3E3),
                 ),
-                SizedBox(width: r.w(10)),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: r.sp(14),
-                      fontWeight: FontWeight.w600,
+          boxShadow: highlighted
+              ? [
+                  BoxShadow(
+                    color: AppColors.gradientPurple.withValues(alpha: 0.25),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: enabled ? onTap : null,
+            child: Padding(
+              padding: r.symmetricPadding(horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: r.icon(20),
+                    color: highlighted ? Colors.white : AppColors.primaryBlue,
+                  ),
+                  SizedBox(width: r.w(10)),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: r.sp(14),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -327,6 +346,8 @@ class _ChatHistoryTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final void Function(String newTitle) onRename;
+  final bool isDeleting;
+  final bool enabled;
 
   const _ChatHistoryTile({
     required this.session,
@@ -335,91 +356,111 @@ class _ChatHistoryTile extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     required this.onRename,
+    this.isDeleting = false,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final r = Responsive.of(context);
 
-    return Container(
-      margin: r.symmetricPadding(vertical: 2),
-      decoration: BoxDecoration(
-        color: isActive
-            ? (isDark
-                  ? AppColors.primaryBlueDark.withValues(alpha: 0.2)
-                  : AppColors.primaryBlue.withValues(alpha: 0.08))
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(r.r(10)),
-      ),
-      child: ListTile(
-        dense: true,
-        leading: Icon(
-          Icons.chat_bubble_outline,
-          size: r.icon(20),
+    return AnimatedOpacity(
+      opacity: isDeleting ? 0.5 : 1,
+      duration: const Duration(milliseconds: 200),
+      child: Container(
+        margin: r.symmetricPadding(vertical: 2),
+        decoration: BoxDecoration(
           color: isActive
-              ? AppColors.primaryBlue
-              : (isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary),
+              ? (isDark
+                    ? AppColors.primaryBlueDark.withValues(alpha: 0.2)
+                    : AppColors.primaryBlue.withValues(alpha: 0.08))
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(r.r(10)),
         ),
-        title: Text(
-          session.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: r.sp(14),
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-            color: isDark ? AppColors.darkText : AppColors.lightText,
+        child: ListTile(
+          dense: true,
+          leading: Icon(
+            Icons.chat_bubble_outline,
+            size: r.icon(20),
+            color: isActive
+                ? AppColors.primaryBlue
+                : (isDark
+                      ? AppColors.darkTextSecondary
+                      : AppColors.lightTextSecondary),
           ),
-        ),
-        subtitle: Text(
-          ChatService.formatDate(session.lastMessageAt),
-          style: TextStyle(
-            fontSize: r.sp(11),
-            color: isDark
-                ? AppColors.darkTextSecondary
-                : AppColors.lightTextSecondary,
-          ),
-        ),
-        trailing: PopupMenuButton<String>(
-          icon: Icon(
-            Icons.more_vert,
-            size: r.icon(18),
-            color: isDark
-                ? AppColors.darkTextSecondary
-                : AppColors.lightTextSecondary,
-          ),
-          onSelected: (value) {
-            if (value == 'delete') {
-              onDelete();
-            } else if (value == 'rename') {
-              _showRenameDialog(context);
-            }
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'rename',
-              child: Row(
-                children: [
-                  Icon(Icons.edit_outlined, size: 18),
-                  SizedBox(width: 8),
-                  Text('Rename'),
-                ],
-              ),
+          title: Text(
+            session.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: r.sp(14),
+              fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+              color: isDark ? AppColors.darkText : AppColors.lightText,
             ),
-            const PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                  SizedBox(width: 8),
-                  Text('Delete', style: TextStyle(color: Colors.red)),
-                ],
-              ),
+          ),
+          subtitle: Text(
+            ChatService.formatDate(session.lastMessageAt),
+            style: TextStyle(
+              fontSize: r.sp(11),
+              color: isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary,
             ),
-          ],
+          ),
+          trailing: isDeleting
+              ? Padding(
+                  padding: r.symmetricPadding(horizontal: 12),
+                  child: SizedBox(
+                    width: r.w(18),
+                    height: r.w(18),
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : PopupMenuButton<String>(
+                  enabled: enabled,
+                  icon: Icon(
+                    Icons.more_vert,
+                    size: r.icon(18),
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
+                  ),
+                  onSelected: (value) {
+                    if (value == 'delete') {
+                      onDelete();
+                    } else if (value == 'rename') {
+                      _showRenameDialog(context);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'rename',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 18),
+                          SizedBox(width: 8),
+                          Text('Rename'),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: Colors.red,
+                          ),
+                          SizedBox(width: 8),
+                          Text('Delete', style: TextStyle(color: Colors.red)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+          onTap: enabled ? onTap : null,
         ),
-        onTap: onTap,
       ),
     );
   }

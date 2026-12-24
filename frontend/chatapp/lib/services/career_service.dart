@@ -47,6 +47,31 @@ class CareerService {
     return Uint8List.fromList(response.data ?? const []);
   }
 
+  // FRESH INTERVIEW QUESTIONS THAT SKIP THE ONES ALREADY SHOWN
+  Future<List<String>> moreInterviewQuestions({
+    required String jobTitle,
+    required String resume,
+    List<String> exclude = const [],
+    int count = 5,
+  }) async {
+    final response = await _apiService.dio.post(
+      '/career/interview-questions',
+      data: {
+        'job_title': jobTitle,
+        'resume': resume,
+        'exclude': exclude,
+        'count': count,
+      },
+      options: Options(receiveTimeout: const Duration(minutes: 2)),
+    );
+
+    final data = Map<String, dynamic>.from(response.data);
+    return (data['questions'] as List? ?? [])
+        .map((e) => e.toString())
+        .where((q) => q.trim().isNotEmpty)
+        .toList();
+  }
+
   // JOB MATCHES
   Future<JobSearchResult> searchJobs({
     required String query,

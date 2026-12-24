@@ -9,6 +9,7 @@ import '../widgets/chat_bubble.dart';
 import '../widgets/chat_input.dart';
 import '../widgets/suggestion_card.dart';
 import '../widgets/history_drawer.dart';
+import '../widgets/splash_view.dart';
 import 'welcome_screen.dart';
 import '../services/auth_service.dart';
 import '../utils/app_toast.dart';
@@ -41,6 +42,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   bool _isLoadingSessions = true;
   bool _isUploadingDocument = false;
 
+  // Message shown instantly while it is being saved to the backend.
+  String? _pendingUserText;
+
+  // Suggestion card currently being sent from the welcome view.
+  int? _loadingSuggestion;
+
+  // Label for a chat-level action in progress (new / open / delete).
+  // While set, the chat area shows a loading overlay and input is locked.
+  String? _busyLabel;
+
+  // Session being deleted, so its drawer tile can show a spinner.
+  String? _deletingSessionId;
+
+  bool get _isBusy => _busyLabel != null;
+
+  // Last label shown, kept so the overlay text stays put while fading out.
+  String _lastBusyLabel = '';
+
   PlatformFile? selectedFile;
 
   String? _documentId;
@@ -48,7 +67,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   List<ChatMessage> get _currentMessages =>
       _chatService.currentSession?.messages ?? [];
 
-  bool get _hasMessages => _currentMessages.isNotEmpty;
+  bool get _hasMessages =>
+      _currentMessages.isNotEmpty || _pendingUserText != null;
 
   @override
   void initState() {
@@ -140,20 +160,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   // SEND MESSAGE
-  Future<void> _sendMessage(String text) async {
+  Future<void> _sendMessage(String text, {int? suggestionIndex}) async {
     final message = text.trim();
 
-    // Prevent sending while document is uploading.
-    if (_isUploadingDocument) {
+    // Prevent sending while sessions load, a chat action runs, or a
+    // document is uploading.
+    if (_isLoadingSessions || _isBusy || _isUploadingDocument) {
       return;
     }
 
     if (message.isEmpty || _isTyping) return;
 
+    final fromSuggestion = suggestionIndex != null;
+    var saved = false;
+
     setState(() {
       _messageController.clear();
       _isTyping = true;
+      if (fromSuggestion) {
+        _loadingSuggestion = suggestionIndex;
+      } else {
+        _pendingUserText = message;
+      }
     });
+
+    if (!fromSuggestion) _scrollToBottom();
 
     try {
       // Create a backend session if none is active.
@@ -175,6 +206,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       // Save user message in backend database.
       await _chatService.sendMessage(message);
+      saved = true;
+
+      if (mounted) {
+        setState(() {
+          _pendingUserText = null;
+          _loadingSuggestion = null;
+        });
+        _scrollToBottom();
+      }
 
       // Rename "New Chat" using the first message.
       if (isFirstUserMessage && currentSession.title == 'New Chat') {
@@ -239,7 +279,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       setState(() {
         _isTyping = false;
+        _pendingUserText = null;
+        _loadingSuggestion = null;
+
+        // Give the text back so the user can retry.
+        if (!saved && !fromSuggestion && _messageController.text.isEmpty) {
+          _messageController.text = message;
+        }
       });
+
+      _showError(e, saved ? 'No reply received' : 'Message not sent');
     }
   }
 
@@ -250,6 +299,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   // CREATE NEW CHAT IN BACKEND
   Future<void> _startNewChat() async {
+    if (_isBusy) return;
+
+    setState(() => _busyLabel = 'Starting a new chat...');
+
     try {
       await _chatService.createSession(title: 'New Chat');
 
@@ -263,14 +316,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       });
     } catch (e) {
       _showError(e, 'Could not start a new chat');
+    } finally {
+      if (mounted) setState(() => _busyLabel = null);
     }
   }
 
   // SWITCH SESSION USING BACKEND
   Future<void> _switchToSession(String sessionId) async {
+    if (_isBusy || sessionId == _chatService.currentSession?.id) return;
+
     try {
       setState(() {
         _isTyping = false;
+        _busyLabel = 'Opening chat...';
       });
 
       await _chatService.switchToSession(sessionId);
@@ -286,13 +344,28 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _scrollToBottom();
     } catch (e) {
       _showError(e, 'Could not open this chat');
+    } finally {
+      if (mounted) setState(() => _busyLabel = null);
     }
   }
 
   // DELETE SESSION FROM BACKEND
   Future<void> _deleteSession(String sessionId) async {
+    if (_isBusy) return;
+
+    final isCurrent = sessionId == _chatService.currentSession?.id;
+
+    setState(() {
+      _deletingSessionId = sessionId;
+      _busyLabel = 'Deleting chat...';
+    });
+
     try {
       await _chatService.deleteChatSession(sessionId: sessionId);
+
+      if (isCurrent && mounted && _chatService.currentSession != null) {
+        setState(() => _busyLabel = 'Loading chat...');
+      }
 
       final currentSession = _chatService.currentSession;
 
@@ -310,6 +383,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       });
     } catch (e) {
       _showError(e, 'Could not delete this chat');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _deletingSessionId = null;
+          _busyLabel = null;
+        });
+      }
     }
   }
 
@@ -365,7 +445,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           color: isDark ? AppColors.darkText : AppColors.lightText,
           size: r.icon(24),
         ),
-        onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+        onPressed: _isLoadingSessions
+            ? null
+            : () => _scaffoldKey.currentState?.openDrawer(),
       ),
       centerTitle: true,
       title: ShaderMask(
@@ -409,7 +491,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
             SizedBox(height: r.h(36)),
-            SuggestionGrid(onSuggestionTap: (message) => _sendMessage(message)),
+            SuggestionGrid(
+              loadingIndex: _loadingSuggestion,
+              disabled: _isTyping || _isUploadingDocument,
+              onSuggestionTap: (index, message) =>
+                  _sendMessage(message, suggestionIndex: index),
+            ),
           ],
         ),
       ),
@@ -422,15 +509,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     final r = Responsive.of(context);
 
-    return Scaffold(
+    if (_busyLabel != null) _lastBusyLabel = _busyLabel!;
+
+    final scaffold = Scaffold(
       key: _scaffoldKey,
       backgroundColor: isDark
           ? AppColors.darkBackground
           : AppColors.lightBackground,
       appBar: _buildAppBar(isDark, r),
+      drawerEnableOpenDragGesture: !_isLoadingSessions,
       drawer: HistoryDrawer(
         chatService: _chatService,
         currentSessionId: _chatService.currentSession?.id,
+        deletingSessionId: _deletingSessionId,
+        isBusy: _isBusy,
         onNewChat: _startNewChat,
         onSessionTap: _switchToSession,
         onDeleteSession: _deleteSession,
@@ -444,14 +536,29 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       body: Column(
         children: [
           Expanded(
-            child: _isLoadingSessions
-                ? const Center(child: CircularProgressIndicator())
-                : _hasMessages
-                ? _buildChatView(r)
-                : _buildWelcomeView(isDark, r),
+            child: Stack(
+              children: [
+                Positioned.fill(child: _buildMainContent(isDark, r)),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !_isBusy,
+                    child: AnimatedOpacity(
+                      opacity: _isBusy ? 1 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: _BusyOverlay(
+                        label: _lastBusyLabel,
+                        isDark: isDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           ChatInput(
             controller: _messageController,
+            enabled: !_isLoadingSessions && !_isBusy,
+            isSending: _isTyping,
             onSend: () => _sendMessage(_messageController.text),
             onFileTap: _isUploadingDocument ? null : _pickFile,
             attachmentName: selectedFile?.name,
@@ -468,19 +575,72 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ],
       ),
     );
+
+    // Branded splash covers the screen until chat history is ready,
+    // then fades out. It also blocks all taps while visible.
+    return Stack(
+      children: [
+        scaffold,
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_isLoadingSessions,
+            child: AnimatedOpacity(
+              opacity: _isLoadingSessions ? 1 : 0,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOut,
+              child: const SplashView(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMainContent(bool isDark, Responsive r) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      child: _isLoadingSessions
+          ? const SizedBox.shrink()
+          : _hasMessages
+          ? KeyedSubtree(
+              key: ValueKey('chat-${_chatService.currentSession?.id}'),
+              child: _buildChatView(r),
+            )
+          : KeyedSubtree(
+              key: const ValueKey('welcome'),
+              child: _buildWelcomeView(isDark, r),
+            ),
+    );
   }
 
   Widget _buildChatView(Responsive r) {
+    final messages = _currentMessages;
+    final pending = _pendingUserText;
+    final pendingCount = pending != null ? 1 : 0;
+
     return ListView.builder(
       controller: _scrollController,
       padding: EdgeInsets.only(top: r.h(16), bottom: r.h(8)),
-      itemCount: _currentMessages.length + (_isTyping ? 1 : 0),
+      itemCount: messages.length + pendingCount + (_isTyping ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index < _currentMessages.length) {
-          return ChatBubble(message: _currentMessages[index]);
+        if (index < messages.length) {
+          return ChatBubble(message: messages[index]);
         }
 
-        return _buildTypingIndicator(r);
+        if (pending != null && index == messages.length) {
+          return _AppearIn(
+            key: const ValueKey('pending-message'),
+            child: ChatBubble(
+              message: ChatMessage(text: pending, isUser: true),
+            ),
+          );
+        }
+
+        return _AppearIn(
+          key: const ValueKey('typing-indicator'),
+          delay: const Duration(milliseconds: 150),
+          child: _buildTypingIndicator(r),
+        );
       },
     );
   }
@@ -527,6 +687,116 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Dims the chat area and shows a spinner with a label while a chat
+/// action (new chat, opening or deleting a chat) is running.
+class _BusyOverlay extends StatelessWidget {
+  final String label;
+  final bool isDark;
+
+  const _BusyOverlay({required this.label, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Responsive.of(context);
+    final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
+
+    return ColoredBox(
+      color: bg.withValues(alpha: 0.85),
+      child: Center(
+        child: Container(
+          padding: r.symmetricPadding(horizontal: 20, vertical: 16),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkCard : AppColors.lightSurface,
+            borderRadius: BorderRadius.circular(r.r(16)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: r.w(20),
+                height: r.w(20),
+                child: const CircularProgressIndicator(strokeWidth: 2.4),
+              ),
+              SizedBox(width: r.w(14)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: r.sp(14),
+                  fontWeight: FontWeight.w500,
+                  color: isDark ? AppColors.darkText : AppColors.lightText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Fades and slides a widget up into place the first time it is built.
+class _AppearIn extends StatefulWidget {
+  final Widget child;
+  final Duration delay;
+
+  const _AppearIn({super.key, required this.child, this.delay = Duration.zero});
+
+  @override
+  State<_AppearIn> createState() => _AppearInState();
+}
+
+class _AppearInState extends State<_AppearIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      Future.delayed(widget.delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.35),
+          end: Offset.zero,
+        ).animate(_curve),
+        child: widget.child,
       ),
     );
   }
@@ -594,5 +864,3 @@ class _BouncingDotState extends State<_BouncingDot>
     );
   }
 }
-
-

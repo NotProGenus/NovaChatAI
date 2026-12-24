@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,10 @@ class CareerResultsScreen extends StatelessWidget {
     this.location = '',
   });
 
+  String get _jobQuery => analysis.jobSearchQuery.trim().isEmpty
+      ? jobTitle
+      : analysis.jobSearchQuery.trim();
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -42,7 +47,12 @@ class CareerResultsScreen extends StatelessWidget {
         children: [
           _AtsScoreCard(c: c, analysis: analysis),
           SizedBox(height: r.h(12)),
-          _InterviewCard(c: c, questions: analysis.interviewQuestions),
+          _InterviewCard(
+            c: c,
+            initialQuestions: analysis.interviewQuestions,
+            jobTitle: jobTitle,
+            resume: analysis.improvedResume,
+          ),
           SizedBox(height: r.h(12)),
           _ResumeCard(
             c: c,
@@ -54,12 +64,8 @@ class CareerResultsScreen extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => CareerJobsScreen(
-                  query: analysis.jobSearchQuery.trim().isEmpty
-                      ? jobTitle
-                      : analysis.jobSearchQuery.trim(),
-                  location: location,
-                ),
+                builder: (_) =>
+                    CareerJobsScreen(query: _jobQuery, location: location),
               ),
             ),
           ),
@@ -92,16 +98,68 @@ class _ResultCard extends StatelessWidget {
   final String title;
   final Widget child;
 
+  /// Small line under the title, e.g. a count.
+  final String? subtitle;
+
+  /// Widgets on the right of the header (buttons, chevron).
+  final Widget? trailing;
+
+  /// Makes the header tappable, e.g. to expand or collapse the card.
+  final VoidCallback? onHeaderTap;
+
+  /// When false only the header is shown.
+  final bool expanded;
+
   const _ResultCard({
     required this.c,
     required this.icon,
     required this.title,
     required this.child,
+    this.subtitle,
+    this.trailing,
+    this.onHeaderTap,
+    this.expanded = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final r = Responsive.of(context);
+
+    final header = Row(
+      children: [
+        Container(
+          padding: EdgeInsets.all(r.w(6)),
+          decoration: BoxDecoration(
+            color: c.iconBg,
+            borderRadius: BorderRadius.circular(r.r(8)),
+          ),
+          child: Icon(icon, color: AppColors.primaryBlue, size: r.icon(18)),
+        ),
+        SizedBox(width: r.w(10)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: c.text,
+                  fontSize: r.sp(16),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  style: TextStyle(color: c.subText, fontSize: r.sp(11.5)),
+                ),
+            ],
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+
     return Container(
       padding: r.symmetricPadding(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -112,33 +170,28 @@ class _ResultCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: EdgeInsets.all(r.w(6)),
-                decoration: BoxDecoration(
-                  color: c.iconBg,
-                  borderRadius: BorderRadius.circular(r.r(8)),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primaryBlue,
-                  size: r.icon(18),
-                ),
-              ),
-              SizedBox(width: r.w(10)),
-              Text(
-                title,
-                style: TextStyle(
-                  color: c.text,
-                  fontSize: r.sp(16),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          if (onHeaderTap != null)
+            InkWell(
+              onTap: onHeaderTap,
+              borderRadius: BorderRadius.circular(r.r(10)),
+              child: header,
+            )
+          else
+            header,
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(height: r.h(12)),
+                      child,
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-          SizedBox(height: r.h(12)),
-          child,
         ],
       ),
     );
@@ -279,29 +332,165 @@ class _AtsScoreCard extends StatelessWidget {
   }
 }
 
-class _InterviewCard extends StatelessWidget {
-  final CareerPalette c;
-  final List<String> questions;
+// ---------------- INTERVIEW QUESTIONS ----------------
 
-  const _InterviewCard({required this.c, required this.questions});
+/// Collapsed until the heading is tapped. Shows questions a page at a time;
+/// "New set" replaces them with freshly written ones.
+class _InterviewCard extends StatefulWidget {
+  final CareerPalette c;
+  final List<String> initialQuestions;
+  final String jobTitle;
+  final String resume;
+
+  const _InterviewCard({
+    required this.c,
+    required this.initialQuestions,
+    required this.jobTitle,
+    required this.resume,
+  });
+
+  @override
+  State<_InterviewCard> createState() => _InterviewCardState();
+}
+
+class _InterviewCardState extends State<_InterviewCard> {
+  static const _perPage = 5;
+
+  final _careerService = CareerService();
+
+  late final List<String> _questions = List.of(widget.initialQuestions);
+
+  // Every question shown so far, so new batches never repeat one.
+  late final List<String> _seen = List.of(widget.initialQuestions);
+
+  bool _expanded = false;
+  int _page = 0;
+  bool _regenerating = false;
+
+  CareerPalette get c => widget.c;
+
+  int get _pageCount => max(1, (_questions.length / _perPage).ceil());
+  bool get _onLastPage => _page >= _pageCount - 1;
+  bool get _busy => _regenerating;
+
+  Future<List<String>> _generate(int count) {
+    return _careerService.moreInterviewQuestions(
+      jobTitle: widget.jobTitle,
+      resume: widget.resume,
+      exclude: _seen,
+      count: count,
+    );
+  }
+
+  void _next() {
+    if (_busy || _onLastPage) return;
+    setState(() => _page++);
+  }
+
+  Future<void> _newSet() async {
+    if (_busy) return;
+
+    setState(() {
+      _regenerating = true;
+      _expanded = true;
+    });
+    try {
+      final fresh = await _generate(10);
+      if (!mounted) return;
+      if (fresh.isEmpty) return;
+      setState(() {
+        _questions
+          ..clear()
+          ..addAll(fresh);
+        _seen.addAll(fresh);
+        _page = 0;
+      });
+    } catch (e) {
+      if (mounted) {
+        AppToast.error(context, e, title: 'Could not get new questions');
+      }
+    } finally {
+      if (mounted) setState(() => _regenerating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final r = Responsive.of(context);
+    final count = _questions.length;
 
     return _ResultCard(
       c: c,
       icon: Icons.record_voice_over_outlined,
       title: 'Interview Questions',
+      subtitle: _expanded
+          ? '$count questions · page ${_page + 1} of $_pageCount'
+          : '$count questions · tap to view',
+      expanded: _expanded,
+      onHeaderTap: () => setState(() => _expanded = !_expanded),
+      trailing: AnimatedRotation(
+        turns: _expanded ? 0.5 : 0,
+        duration: const Duration(milliseconds: 250),
+        child: Icon(
+          Icons.expand_more_rounded,
+          color: c.subText,
+          size: r.icon(26),
+        ),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (var i = 0; i < questions.length; i++)
-            Padding(
-              padding: EdgeInsets.only(bottom: r.h(10)),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.05, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(
+                _regenerating ? 'regenerating' : 'page-$_page-$count',
+              ),
+              child: _regenerating ? _buildPlaceholder(r) : _buildPage(r),
+            ),
+          ),
+          SizedBox(height: r.h(4)),
+          _buildFooter(r),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPage(Responsive r) {
+    if (_questions.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: r.h(10)),
+        child: Text(
+          'No questions yet. Tap "New set" to create some.',
+          style: TextStyle(color: c.subText, fontSize: r.sp(13)),
+        ),
+      );
+    }
+
+    final start = _page * _perPage;
+    final end = min(start + _perPage, _questions.length);
+
+    return Column(
+      children: [
+        for (var i = start; i < end; i++)
+          Padding(
+            padding: EdgeInsets.only(bottom: r.h(10)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: r.w(30),
+                  child: Text(
                     'Q${i + 1}',
                     style: TextStyle(
                       color: AppColors.primaryBlue,
@@ -309,18 +498,81 @@ class _InterviewCard extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  SizedBox(width: r.w(10)),
-                  Expanded(
-                    child: Text(
-                      questions[i],
-                      style: TextStyle(color: c.text, fontSize: r.sp(13)),
+                ),
+                SizedBox(width: r.w(6)),
+                Expanded(
+                  child: Text(
+                    _questions[i],
+                    style: TextStyle(
+                      color: c.text,
+                      fontSize: r.sp(13),
+                      height: 1.35,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPlaceholder(Responsive r) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: r.w(16),
+              height: r.w(16),
+              child: const CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: r.w(10)),
+            Text(
+              'Writing new questions...',
+              style: TextStyle(color: c.subText, fontSize: r.sp(13)),
+            ),
+          ],
+        ),
+        SizedBox(height: r.h(12)),
+        for (var i = 0; i < 4; i++)
+          Container(
+            height: r.h(14),
+            width: double.infinity,
+            margin: EdgeInsets.only(
+              bottom: r.h(12),
+              right: r.w(i.isOdd ? 60 : 0),
+            ),
+            decoration: BoxDecoration(
+              color: c.fieldFill,
+              borderRadius: BorderRadius.circular(r.r(6)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFooter(Responsive r) {
+    return Row(
+      children: [
+        TextButton.icon(
+          onPressed: _busy ? null : _newSet,
+          icon: Icon(Icons.autorenew_rounded, size: r.icon(18)),
+          label: const Text('New set'),
+        ),
+        const Spacer(),
+        IconButton(
+          tooltip: 'Previous',
+          onPressed: _page == 0 || _busy ? null : () => setState(() => _page--),
+          icon: Icon(Icons.chevron_left_rounded, size: r.icon(24)),
+        ),
+        IconButton(
+          tooltip: 'Next',
+          onPressed: _onLastPage || _busy ? null : _next,
+          icon: Icon(Icons.chevron_right_rounded, size: r.icon(24)),
+        ),
+      ],
     );
   }
 }

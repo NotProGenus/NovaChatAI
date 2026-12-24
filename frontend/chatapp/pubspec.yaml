@@ -80,6 +80,7 @@ flutter:
        - utils/AI BOT.png
        - utils/Google Icon.png
        - utils/GitHub Icon.png
+       - assets/icon/app_icon.png
        - .env
  
 

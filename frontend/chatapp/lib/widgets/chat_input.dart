@@ -12,6 +12,12 @@ class ChatInput extends StatelessWidget {
 
   final bool isUploading;
 
+  /// When false the whole input is locked (e.g. while chats are loading).
+  final bool enabled;
+
+  /// True while a sent message is waiting for its reply.
+  final bool isSending;
+
   const ChatInput({
     super.key,
     required this.controller,
@@ -20,10 +26,15 @@ class ChatInput extends StatelessWidget {
     this.attachmentName,
     this.onRemoveAttachment,
     this.isUploading = false,
+    this.enabled = true,
+    this.isSending = false,
   });
 
+  bool get _locked => isUploading || !enabled;
+  bool get _sendLocked => _locked || isSending;
+
   void _handleSend() {
-    if (isUploading) return;
+    if (_sendLocked) return;
 
     if (controller.text.trim().isNotEmpty) {
       onSend();
@@ -125,7 +136,7 @@ class ChatInput extends StatelessWidget {
               Row(
                 children: [
                   IconButton(
-                    onPressed: isUploading ? null : onFileTap,
+                    onPressed: _locked ? null : onFileTap,
                     icon: Icon(
                       Icons.attach_file_rounded,
                       color: isDark ? AppColors.darkText : AppColors.lightText,
@@ -136,9 +147,12 @@ class ChatInput extends StatelessWidget {
                   Expanded(
                     child: TextField(
                       controller: controller,
+                      enabled: enabled,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
-                        hintText: isUploading
+                        hintText: !enabled
+                            ? 'Loading your chats...'
+                            : isUploading
                             ? 'Uploading document...'
                             : 'Type a message...',
                         hintStyle: TextStyle(
@@ -164,21 +178,46 @@ class ChatInput extends StatelessWidget {
                   ),
 
                   GestureDetector(
-                    onTap: isUploading ? null : _handleSend,
-                    child: Container(
+                    onTap: _sendLocked ? null : _handleSend,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
                       width: r.w(40),
                       height: r.w(40),
                       margin: r.symmetricPadding(horizontal: 6),
                       decoration: BoxDecoration(
-                        color: isUploading
+                        color: _locked
                             ? Colors.grey
+                            : isSending
+                            ? AppColors.primaryBlue.withValues(alpha: 0.75)
                             : AppColors.primaryBlue,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        Icons.send_rounded,
-                        color: Colors.white,
-                        size: r.icon(20),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (child, animation) =>
+                            ScaleTransition(
+                              scale: animation,
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            ),
+                        child: isSending
+                            ? SizedBox(
+                                key: const ValueKey('sending'),
+                                width: r.icon(18),
+                                height: r.icon(18),
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Icon(
+                                Icons.send_rounded,
+                                key: const ValueKey('send'),
+                                color: Colors.white,
+                                size: r.icon(20),
+                              ),
                       ),
                     ),
                   ),
@@ -191,7 +230,3 @@ class ChatInput extends StatelessWidget {
     );
   }
 }
-
-
-
-

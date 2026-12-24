@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/home_screen.dart';
 import 'utils/theme.dart';
+import 'widgets/splash_view.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 final ThemeNotifier themeNotifier = ThemeNotifier();
@@ -39,7 +40,7 @@ class _MyAppState extends State<MyApp> {
     super.initState();
 
     // Checking saved login token for the navigation
-     tokenFuture = storage.read(key: 'access_token');
+    tokenFuture = storage.read(key: 'access_token');
   }
 
   @override
@@ -51,13 +52,23 @@ class _MyAppState extends State<MyApp> {
           debugShowCheckedModeBanner: false,
           theme: themeNotifier.currentTheme,
 
+          // App-wide safe area for side and bottom insets (gesture bar,
+          // notches in landscape). Top is handled by each AppBar / screen.
+          builder: (context, child) {
+            return ColoredBox(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: SafeArea(
+                top: false,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            );
+          },
+
           home: FutureBuilder<String?>(
             future: tokenFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                );
+                return const SplashView();
               }
 
               if (snapshot.hasData &&
@@ -77,4 +88,3 @@ class _MyAppState extends State<MyApp> {
     );
   }
 }
-
