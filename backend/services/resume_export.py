@@ -1,14 +1,6 @@
-"""Turn the Markdown resume from Gemini into a PDF or a Word document.
-
-PDF:  markdown-pdf (markdown-it + PyMuPDF). Its built-in fonts fall back to
-      Noto for characters such as the rupee sign, so no font setup is needed.
-Word: Pandoc, through pypandoc-binary, which ships the pandoc program.
-"""
-
 import io
 import tempfile
 from pathlib import Path
-
 import pypandoc
 from markdown_it import MarkdownIt
 from markdown_pdf import MarkdownPdf, Section
@@ -50,4 +42,4 @@ def markdown_to_docx(markdown: str, title: str = "Resume") -> bytes:
             outputfile=str(output),
             extra_args=["--metadata", f"pagetitle={title}"],
         )
-        return output.read_bytes()
+        return output.read_bytes()  
