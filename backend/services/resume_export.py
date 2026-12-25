@@ -1,4 +1,5 @@
 import io
+import re
 import tempfile
 from pathlib import Path
 import pypandoc
@@ -16,6 +17,11 @@ ul   { margin: 0 0 4pt 0; padding-left: 14pt; }
 li   { margin: 0 0 2pt 0; }
 a    { color: #2563eb; text-decoration: none; }
 """
+
+EXPORT_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
 
 
 def markdown_to_pdf(markdown: str, title: str = "Resume") -> bytes:
@@ -42,4 +48,15 @@ def markdown_to_docx(markdown: str, title: str = "Resume") -> bytes:
             outputfile=str(output),
             extra_args=["--metadata", f"pagetitle={title}"],
         )
-        return output.read_bytes()  
+        return output.read_bytes()
+
+
+def export_resume(markdown: str, title: str, file_format: str) -> tuple[bytes, str, str]:
+    """Returns (file bytes, media type, download filename)."""
+    convert = markdown_to_pdf if file_format == "pdf" else markdown_to_docx
+
+    content = convert(markdown, title)
+
+    name = re.sub(r"[^A-Za-z0-9]+", "_", title).strip("_") or "resume"
+
+    return content, EXPORT_TYPES[file_format], f"{name}.{file_format}"

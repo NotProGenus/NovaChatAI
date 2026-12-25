@@ -69,7 +69,7 @@ class _MyAppState extends State<MyApp> {
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const SplashView();
-              }
+                }
 
               if (snapshot.hasData &&
                   snapshot.data != null &&

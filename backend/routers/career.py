@@ -1,28 +1,28 @@
 import logging
 
 import httpx
-import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from security.auth import get_current_user
 
-from rag.loaders import load_document
 from schemas.career import (
     CareerAnalysis,
     InterviewQuestions,
     InterviewQuestionsRequest,
     JobSearchRequest,
     JobSearchResponse,
-    ResumeExportRequest,
+    ResumeExportRequest
 )
-from security.auth import get_current_user
+
 from services.career import (
     analyze_resume,
-    build_search_links,
     generate_interview_questions,
-    search_jobs,
+    read_resume
 )
-from services.resume_export import markdown_to_docx, markdown_to_pdf
+
+from services.jobs import build_search_links, search_jobs
+from services.resume_export import EXPORT_TYPES, export_resume
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +32,6 @@ router = APIRouter(
 )
 
 
-def _extract_resume_text(filename: str, data: bytes) -> str:
-    documents = load_document(filename=filename, data=data)
-    return "\n\n".join(doc.page_content for doc in documents)
-
-
 @router.post("/analyze", response_model=CareerAnalysis)
 async def analyze(
     file: UploadFile = File(...),
@@ -44,27 +39,33 @@ async def analyze(
     location: str | None = Form(default=None, max_length=80),
     current_user=Depends(get_current_user)
 ):
-    """ATS score, improvement tips, interview questions and a rewritten resume."""
-    filename = file.filename or ""
-
-    if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Upload your resume as a PDF.")
-
     try:
         data = await file.read()
 
-        resume_text = await run_in_threadpool(_extract_resume_text, filename, data)
+        resume_text = await run_in_threadpool(
+            read_resume,
+            file.filename or "",
+            data
+        )
 
-        return await run_in_threadpool(
+        result = await run_in_threadpool(
             analyze_resume,
             resume_text,
             job_title.strip(),
             (location or "").strip() or None
         )
 
+        return result
+
     except ValueError as exc:
-        logger.warning("Career analyze validation failed: %s", exc)
-        raise HTTPException(status_code=400, detail=str(exc))
+        logger.warning(
+            "Career analyze validation failed: %s",
+            str(exc)
+        )
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        )
 
     except Exception:
         logger.exception("CAREER ANALYZE FAILED")
@@ -82,15 +83,17 @@ async def interview_questions(
     data: InterviewQuestionsRequest,
     current_user=Depends(get_current_user)
 ):
-    """A new batch of interview questions that skips the ones already shown."""
     try:
         questions = await run_in_threadpool(
             generate_interview_questions,
             data.job_title.strip(),
             data.resume,
             data.exclude,
-            data.count,
+            data.count
         )
+
+        return {"questions": questions}
+
     except Exception:
         logger.exception("INTERVIEW QUESTIONS FAILED")
         raise HTTPException(
@@ -98,41 +101,37 @@ async def interview_questions(
             detail="Could not create new questions. Please try again."
         )
 
-    return {"questions": questions}
-
-
-EXPORT_TYPES = {
-    "pdf": "application/pdf",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-}
-
 
 @router.post(
     "/resume/export",
     response_class=Response,
-    responses={200: {"content": {mime: {} for mime in EXPORT_TYPES.values()}}},
+    responses={200: {"content": {mime: {} for mime in EXPORT_TYPES.values()}}}
 )
-async def export_resume(
+async def resume_export(
     data: ResumeExportRequest,
     current_user=Depends(get_current_user)
 ):
-    """The improved resume as a PDF or Word file."""
-    convert = markdown_to_pdf if data.format == "pdf" else markdown_to_docx
-
     try:
-        content = await run_in_threadpool(convert, data.markdown, data.title)
+        content, media_type, filename = await run_in_threadpool(
+            export_resume,
+            data.markdown,
+            data.title,
+            data.format
+        )
+
     except Exception:
         logger.exception("RESUME EXPORT FAILED")
-        raise HTTPException(status_code=500, detail="Could not create the file.")
-
-    name = re.sub(r"[^A-Za-z0-9]+", "_", data.title).strip("_") or "resume"
+        raise HTTPException(
+            status_code=500,
+            detail="Could not create the file."
+        )
 
     return Response(
         content=content,
-        media_type=EXPORT_TYPES[data.format],
+        media_type=media_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{name}.{data.format}"'
-        },
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        }
     )
 
 
@@ -141,7 +140,6 @@ async def jobs(
     data: JobSearchRequest,
     current_user=Depends(get_current_user)
 ):
-    """Live job openings, plus search links for LinkedIn, Naukri and Indeed."""
     query = data.query.strip()
     location = (data.location or "").strip() or None
 
@@ -152,7 +150,6 @@ async def jobs(
 
     except (RuntimeError, httpx.HTTPError, ValueError):
         logger.exception("JOB SEARCH FAILED")
-        # Still useful: the user can open the job boards directly
         result = None
 
     listings, next_cursor = result or ([], None)
@@ -161,5 +158,5 @@ async def jobs(
         "jobs": listings,
         "search_links": links,
         "live_results": result is not None,
-        "next_cursor": next_cursor,
+        "next_cursor": next_cursor
     }

@@ -220,7 +220,9 @@ class ChatService {
         .map(
           (m) => {
             'role': m.isUser ? 'user' : 'assistant',
-            'content': m.text.length > 2000 ? m.text.substring(0, 2000) : m.text,
+            'content': m.text.length > 2000
+                ? m.text.substring(0, 2000)
+                : m.text,
           },
         )
         .toList();
@@ -242,6 +244,11 @@ class ChatService {
   Future<void> switchToSession(String sessionId) async {
     await getSession(sessionId: sessionId);
     await getMessages(sessionId: sessionId);
+  }
+
+  // LEAVE CURRENT SESSION (back to the home screen)
+  void closeCurrentSession() {
+    _currentSession = null;
   }
 
   // SEND USER MESSAGE
@@ -456,6 +463,3 @@ class ChatService {
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 }
-
-
-

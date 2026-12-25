@@ -341,6 +341,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
   }
 
+  // BACK BUTTON: leave the open chat and show the home screen grid.
+  // The app only closes when the home screen is already showing.
+  bool get _canExitApp => !_hasMessages;
+
+  void _handleBack(bool didPop, Object? result) {
+    if (didPop) return;
+
+    // Wait for the reply or chat action to finish before leaving the chat.
+    if (_isTyping || _isBusy) return;
+
+    setState(() {
+      _chatService.closeCurrentSession();
+      _pendingUserText = null;
+      _messageController.clear();
+      selectedFile = null;
+      _documentId = null;
+    });
+  }
+
   // DELETE SESSION FROM BACKEND
   Future<void> _deleteSession(String sessionId) async {
     if (_isBusy) return;
@@ -572,21 +591,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     // Branded splash covers the screen until chat history is ready,
     // then fades out. It also blocks all taps while visible.
-    return Stack(
-      children: [
-        scaffold,
-        Positioned.fill(
-          child: IgnorePointer(
-            ignoring: !_isLoadingSessions,
-            child: AnimatedOpacity(
-              opacity: _isLoadingSessions ? 1 : 0,
-              duration: const Duration(milliseconds: 350),
-              curve: Curves.easeOut,
-              child: const SplashView(),
+    return PopScope(
+      canPop: _canExitApp,
+      onPopInvokedWithResult: _handleBack,
+      child: Stack(
+        children: [
+          scaffold,
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: !_isLoadingSessions,
+              child: AnimatedOpacity(
+                opacity: _isLoadingSessions ? 1 : 0,
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOut,
+                child: const SplashView(),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
